@@ -1,4 +1,19 @@
 Title,Date,Location,Text,URL,SourceFile,RightWingRelated,KeywordMatch,ExtractedDate,ExtractedTime,ExtractedAge,ExtractedGender,ExtractedAction,KeywordExtracted
+Frau rassistisch beleidigt – Zeuginnen und Zeugen gesucht,08.12.2026,bezirksübergreifend,"Nr. 1663
+Die Polizei Berlin bittet um Mithilfe bei der Suche nach einem bislang Unbekannten, der am Donnerstag, den 19. November 2026, zwischen 19:40 Uhr und 19:55 Uhr in einer Ringbahn der Linie S41 zwischen den Bahnhöfen Schönhauser Allee und Frankfurter Allee eine 34-jährige Frau lautstark rassistisch beleidigt und wiederholt in ihre Richtung gespuckt haben soll.
+Der Tatverdächtige wird wie folgt beschrieben:
+mitteleuropäischer Phänotyp
+circa 45 Jahre alt
+stämmige Statur
+eventuell Mal oder Narbe im Gesicht
+Der Gesuchte soll augenscheinlich betrunken gewesen sein und mehrere Rucksäcke oder Taschen bei sich getragen haben.
+Die Ermittlerinnen und Ermittler fragen:
+Wer kann sachdienliche Angaben zur Tat, zum Tatverdächtigen oder zu Zeuginnen und Zeugen machen?
+Hinweise nimmt der Polizeiliche Staatsschutz des Landeskriminalamts Berlin am Tempelhofer Damm 12 in Berlin-Tempelhof unter der Telefonnummer (030) 4664-953513 oder per
+E-Mail
+an LKA535@polizei.berlin.de entgegen. Auch an jede andere Polizeidienststelle oder die
+Internetwache
+der Polizei Berlin können Hinweise gegeben werden. Ist sofortiges polizeiliches Handeln erforderlich, wählen Sie bitte den Notruf 110.",https://www.berlin.de/polizei/polizeimeldungen/2026/pressemitteilung.1749154.php,police_rss_2026-12.csv,True,['rassis'],08.12.2026,"['19:40', '19:55']","['34', '45']","['frau', 'frau']",[],['rassistisch']
 Laterne beschmiert (Cottbus),03.12.2026,"Cottbus, Cottbus","Die Polizei wurde am Mittwoch gegen 12:30 Uhr in die Puschkinpromenade gerufen. Unbekannte Täter hatten mit orangener Farbe zwei Hakenkreuze an eine Laterne geschmiert.
 Der kriminalpolizeiliche Staatsschutz hat die Ermittlungen eingeleitet.",https://polizei.brandenburg.de/pressemeldung/laterne-beschmiert/5716966,police_rss_2026-12.csv,True,['hakenkreuz'],03.12.2026,['12:30'],[],[],[],['hakenkreuze']
 Schmierereien (Schwedt/Oder),03.12.2026,"Schwedt/Oder, Uckermark","Im Dammweg nahmen Polizisten am 02.12.2026 Strafanzeige wegen des Verdachts der Sachbeschädigung in Verbindung mit dem Verwenden von Kennzeichen verfassungswidriger Organisationen auf. Unbekannte beschmierten einen Baumarkt mit mehr als ein Dutzend Graffitis, die in Teilen der Ausgestaltung von Symbolen aus dem Nationalsozialismus ähneln. Die Schadenshöhe wird auf 3.000 Euro geschätzt.",https://polizei.brandenburg.de/pressemeldung/schmierereien/5716922,police_rss_2026-12.csv,True,['verfassungswidrig'],03.12.2026,[],[],[],['graffiti'],['verfassungswidriger']
