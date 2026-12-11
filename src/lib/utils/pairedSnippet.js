@@ -3,12 +3,12 @@ import { findWord } from "./textUtils.js";
 
 const norm = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
 
-function around(text, c, n, starts) {
+function around(text, c, n, starts, snap = true) {
   let a = Math.round(Math.max(0, Math.min(c - n / 2, text.length - n))),
     b = Math.min(text.length, a + n);
   while (a > 0 && a < b && text[a - 1] !== " ") a++;
   while (b < text.length && b > a && text[b] !== " ") b--;
-  const near = n / 4;
+  const near = snap ? n / 4 : 0;
   const first = starts.find((s) => s > a && s - a < near && s <= c);
   const last = starts.findLast((s) => s < b && b - s < near && s > c);
   if (first !== undefined) a = first;
@@ -19,14 +19,7 @@ function around(text, c, n, starts) {
   return body ? (before ? "…" : "") + body + (after ? "…" : "") : "";
 }
 
-/**
- * German and English snippets cut from the same stretch of a report, each
- * centred on the found word and just as long, so both say the same thing.
- * @param {string} text  the whole report, German
- * @param {{ full?: string, text?: string, at?: number, word?: string }} seg
- * @param {Record<string, string>} translatedMap  German sentence (or word) → English
- * @returns {{ max: number, de: (n: number) => string, en: (n: number) => string } | null}
- */
+/** @param {string} text  the whole report, German @param {{ full?: string, text?: string, at?: number, word?: string }} seg @param {Record<string, string>} translatedMap  German sentence (or word) → English @returns {{ max: number, de: (n: number) => string, en: (n: number) => string } | null} */
 export function pairedSnippet(text, seg, translatedMap) {
   const raw = splitSentences(text || "");
   if (!raw.length) return null;
@@ -64,7 +57,6 @@ export function pairedSnippet(text, seg, translatedMap) {
       Math.min(1, Math.max(0, (pos - dS[i]) / Math.max(1, dL[i]))) * eL[i]
     );
   };
-  // the translation may split sentences differently: look either side too
   let enCentre = toEn(centre);
   const word = seg.word ? norm(translatedMap[seg.word.toLowerCase()] ?? "") : "";
   for (const j of word ? [k, k - 1, k + 1] : []) {
@@ -75,11 +67,12 @@ export function pairedSnippet(text, seg, translatedMap) {
       break;
     }
   }
-  // both languages get as many characters, also if one text is shorter
   const same = (n) => Math.min(n, D.length, E.length || Infinity);
   return {
     max: D.length,
     de: (n) => around(D, centre, same(n), dS),
     en: (n) => (E ? around(E, enCentre, same(n), eS) : ""),
+    deAlone: (n) => around(D, centre, Math.min(n, D.length), dS, false),
+    enAlone: (n) => (E ? around(E, enCentre, Math.min(n, E.length), eS, false) : ""),
   };
 }

@@ -1,8 +1,8 @@
 <svelte:options namespace="svg" />
 
 <script>
-  import { settings, distCW, boxH, boxAbove } from "./settings.svelte.js";
-  import { segmentText } from "./catTimeline.js";
+  import { settings, distCW, boxH, boxAbove } from "$lib/timeline/settings.svelte.js";
+  import { segmentText } from "$lib/timeline/catTimeline.js";
   import { GRADIENT_END_AT } from "../../lib/constants/categories.js";
 
   let FS = $derived(settings.FS);

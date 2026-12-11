@@ -17,8 +17,8 @@
   import { splitSentences } from "$lib/utils/sentences";
   import { loadReportTranslations } from "$lib/utils/reportTranslations";
   import { growthModes, growthParams } from "$lib/components/dataViz/growth";
-  
-  let { 
+
+  let {
     urls = [],
     autoCycle = false,
     noZoom = false,
@@ -29,19 +29,22 @@
     tickMs = 5000,
     maxCyclesProp = 2,
     growthMode: growthModeProp = "chaos",
-    growthModeFixed = false
+    growthModeFixed = false,
+    interactive = true,
+    spotlight = "",
+    redraw = 0,
+    size = null,
+    density = null,
+    onGrown = () => {}
   } = $props();
 
-  // Stored English for every sentence of the dataset (static/translations/), loaded when needed.
   let translations = $state.raw({});
   $effect(() => {
     if ($lang === "en") loadReportTranslations().then((t) => { translations = t; translationsReady = true; });
   });
-  // In English the drawing waits for the translations, so it is built once, in English.
   let translationsReady = $state(false);
   let vizReady = $derived($lang !== "en" || translationsReady);
   let english = $derived($lang === "en" && Object.keys(translations).length > 0);
-
 
   let growthMode = $state(growthModeProp);
 
@@ -171,7 +174,7 @@
 
   let timerResetId = $state();
   let lastAutoCycleConfig = $state({ autoCycleEnabled, idleDelayMs, tickEveryMs, maxCycles });
-  
+
   $effect(() => {
     if (
       lastAutoCycleConfig.autoCycleEnabled !== autoCycleEnabled ||
@@ -199,7 +202,7 @@
 
   let nextGrowthMode = $state(growthMode);
   let lastDataSig = $state("");
-  
+
   $effect(() => {
     if (dataSig && dataSig !== lastDataSig && growthModeFixed === false) {
       lastDataSig = dataSig;
@@ -232,7 +235,6 @@
   function setHoveredHitbox(hit) {
     hoveredHitbox = hit;
   }
-
 
   function snippetFor(item, fallbackKeyword) {
     const full = item?.Text ?? item?.sentence ?? "";
@@ -329,6 +331,11 @@
     getHoveredHitbox: () => hoveredHitbox,
     pinTooltip,
     snippetFor,
+    interactive,
+    getSpotlight: () => spotlight,
+    onGrown: () => onGrown?.(),
+    size,
+    density,
     registerControls: (controls) => {
       sketchControls = controls || sketchControls;
     },
@@ -347,7 +354,7 @@
 
 <div class="viz-container">
   {#if vizData.length}
-    {#key `${dataSig}|${growthMode}|${english ? "en" : "de"}`}
+    {#key `${dataSig}|${growthMode}|${english ? "en" : "de"}|${redraw}`}
       {#if vizReady}<div use:mountSketch={sketch}></div>{/if}
     {/key}
   {:else}
@@ -355,10 +362,11 @@
   {/if}
 </div>
 
-{#if isPinned}
+{#if isPinned && interactive}
   <div class="outside-overlay" on:click={unpinTooltip} aria-hidden="true" />
 {/if}
 
+{#if interactive}
 <KeywordTooltip
   {hoveredText}
   {hoveredTitle}
@@ -371,11 +379,10 @@
   date={hoveredHitbox?.date || ""}
   {isPinned}
 />
+{/if}
 
 <style>
   .viz-container {
-    /* width: 100vw;
-    height: 100vh; */
     background: #000;
     cursor: cell;
     position: relative;

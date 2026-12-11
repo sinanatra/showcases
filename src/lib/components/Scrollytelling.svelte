@@ -5,7 +5,7 @@
   import HeroViz from "$lib/components/HeroViz.svelte";
   import DataControls from "$lib/components/DataControls.svelte";
 
-  let { 
+  let {
     scenes = null,
     src = null,
     threshold = 0.6,
@@ -354,7 +354,7 @@
   }
   .hero-controls-panel {
     display: flex;
-    /* flex-direction: column; */
+
     gap: 1.2rem;
     align-items: center;
     width: 100vw;

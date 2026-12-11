@@ -1,4 +1,4 @@
-export const berlinDistricts = [
+const berlinDistricts = [
   "Mitte",
   "Friedrichshain-Kreuzberg",
   "Pankow",
@@ -13,7 +13,7 @@ export const berlinDistricts = [
   "Reinickendorf",
 ];
 
-export const brandenburgCounties = [
+const brandenburgCounties = [
   "Barnim",
   "Dahme-Spreewald",
   "Elbe-Elster",
@@ -29,7 +29,7 @@ export const brandenburgCounties = [
   "Uckermark",
 ];
 
-export const brandenburgCities = [
+const brandenburgCities = [
   "Potsdam",
   "Brandenburg an der Havel",
   "Cottbus",

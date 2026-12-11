@@ -38,9 +38,6 @@ export function shortenAroundKeyword(text, keyword, maxLen = 200) {
   return result;
 }
 
-// Where `word` is in `text`, ignoring case, hyphens and spaces, so
-// "antisemitic" finds "anti-Semitic"; failing that, where its stem is (down to
-// 5 letters: "racis" for "racism"). { at, end } in `text`, or null.
 export function findWord(text, word) {
   const keep = [];
   let hay = "";

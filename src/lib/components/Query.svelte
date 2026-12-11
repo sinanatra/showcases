@@ -4,23 +4,25 @@
     availableRegions,
     availableDistricts,
     availableKeywordsLabeled,
+    allKeywordsLabeled,
     availableYears,
   } from "$lib/stores";
   import { t } from "$lib/i18n";
   import TextSearch from "$lib/components/TextSearch.svelte";
 
-  let { fields = ["keyword", "search"], labels = true, textLang = null } = $props();
+  let { fields = ["keyword", "search"], labels = true, textLang = null, stable = false } = $props();
 
   const options = $derived({
     region: $availableRegions,
     district: $availableDistricts,
-    keyword: $availableKeywordsLabeled,
+    keyword: stable ? $allKeywordsLabeled : $availableKeywordsLabeled,
     year: $availableYears,
   });
 
   const set = (field, value) => filters.update((f) => ({ ...f, [field]: value }));
 
   $effect(() => {
+    if (stable) return;
     for (const field of fields) {
       const value = $filters[field];
       if (field === "search" || !value) continue;
@@ -93,7 +95,7 @@
     background-color: var(--query-fg, #000);
     color: var(--query-bg, #fff);
   }
-  /* own arrow, drawn in the text colour */
+
   select {
     padding-right: 30px;
     background-image:

@@ -1,8 +1,4 @@
 <script>
-  // Search box that suggests words which actually occur in the reports (with
-  // the number of reports each appears in), in the page language. Picking or
-  // typing one filters the timeline. English searches the stored translations;
-  // nothing is translated live.
   import { untrack } from "svelte";
   import { filters, articles, applyFilters } from "$lib/stores";
   import { lang, t } from "$lib/i18n";
@@ -20,7 +16,6 @@
   let english = $derived($lang === "en" && translationsReady);
   let matchLang = $derived(textLang ?? (english ? "en" : ""));
 
-  // the suggestions only change with the other filters, not with every search
   let scope = $derived([$filters.region, $filters.district, $filters.keyword, $filters.year].join("|"));
 
   let vocabulary = $derived.by(() => {
@@ -50,6 +45,47 @@
     return [...starts, ...contains].slice(0, MAX_SUGGESTIONS);
   });
 
+  let open = $state(false);
+  let up = $state(false);
+  let room = $state(0);
+  function placeList() {
+    const r = inputEl?.getBoundingClientRect();
+    if (!r) return;
+    const below = window.innerHeight - r.bottom - 12;
+    up = below < 110 && r.top > below;
+    room = Math.max(80, up ? r.top - 12 : below);
+  }
+  let active = $state(-1);
+  let inputEl = $state();
+  $effect(() => {
+    suggestions;
+    active = -1;
+  });
+  function pick(word) {
+    value = word;
+    open = false;
+    apply(word);
+    inputEl?.blur();
+  }
+  function clear() {
+    value = "";
+    apply("");
+    inputEl?.focus();
+  }
+  function onKey(e) {
+    if (!open || !suggestions.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      active = (active + 1) % suggestions.length;
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      active = (active - 1 + suggestions.length) % suggestions.length;
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault();
+      pick(String(suggestions[active][0]));
+    } else if (e.key === "Escape") open = false;
+  }
+
   let timer;
   function apply(text) {
     clearTimeout(timer);
@@ -57,14 +93,14 @@
   }
   function onInput(e) {
     value = e.target.value;
+    open = true;
+    placeList();
     clearTimeout(timer);
     timer = setTimeout(() => apply(value), 300);
   }
-  // Something else reset the filters (e.g. "only the latest"): empty the box too.
   $effect(() => {
     if (!$filters.text) untrack(() => { if (value.trim()) value = ""; });
   });
-  // Switching language changes what the text is matched against.
   $effect(() => {
     const target = matchLang;
     untrack(() => {
@@ -73,18 +109,134 @@
   });
 </script>
 
-<input
-  type="search"
-  list="search-words"
-  placeholder={$t("filters.searchPlaceholder")}
-  {value}
-  oninput={onInput}
-  onchange={(e) => { value = e.currentTarget.value; apply(value); }}
-  aria-label={$t("filters.search")}
-  autocomplete="off"
-/>
-<datalist id="search-words">
-  {#each suggestions as [word, count]}
-    <option value={word} label={String(count)}></option>
-  {/each}
-</datalist>
+<div class="search">
+  <input
+    bind:this={inputEl}
+    type="text"
+    inputmode="search"
+    enterkeyhint="search"
+    placeholder={$t("filters.searchPlaceholder")}
+    {value}
+    oninput={onInput}
+    onkeydown={onKey}
+    onfocus={() => {
+      open = true;
+      placeList();
+    }}
+    onblur={() => (open = false)}
+    onchange={(e) => { value = e.currentTarget.value; apply(value); }}
+    aria-label={$t("filters.search")}
+    role="combobox"
+    aria-controls="search-words"
+    aria-autocomplete="list"
+    aria-expanded={open && suggestions.length > 0}
+    autocomplete="off"
+    autocorrect="off"
+    autocapitalize="off"
+    spellcheck="false"
+  />
+  {#if value}
+
+    <button class="clear" type="button" aria-label="×" onpointerdown={(e) => { e.preventDefault(); clear(); }}>×</button>
+  {/if}
+  {#if open && suggestions.length}
+    <ul class="suggestions" class:up id="search-words" role="listbox" style="max-height: min(18em, {room}px);">
+      {#each suggestions as [word, count], i (word)}
+        <li
+          role="option"
+          aria-selected={i === active}
+          class:active={i === active}
+          onpointerdown={(e) => { e.preventDefault(); pick(String(word)); }}
+          onpointerenter={() => (active = i)}
+        >
+          <span class="word">{word}</span>
+          <span class="count">{count}</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</div>
+
+<style>
+  .search {
+    position: relative;
+    display: block;
+    font-family: inherit;
+  }
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    font: inherit;
+    background: #000;
+    color: #fff;
+    border: 1px solid #fff;
+    border-radius: 0;
+    padding: 2px 2.2em 2px 4px;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input::placeholder {
+    color: rgba(255, 255, 255, 0.45);
+  }
+  .clear {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 2em;
+    border: none;
+    border-left: 1px solid #fff;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 1.35em;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+  }
+  .suggestions {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 2000;
+    margin: -1px 0 0;
+    padding: 0;
+    list-style: none;
+    background: #000;
+    border: 1px solid #fff;
+    max-height: 18em;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-family: inherit;
+  }
+  .suggestions.up {
+    top: auto;
+    bottom: 100%;
+    margin: 0 0 -1px;
+  }
+  .suggestions li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1em;
+    padding: 0.35em 4px;
+    cursor: pointer;
+    color: #fff;
+  }
+  .suggestions li.active {
+    background: #fff;
+    color: #000;
+  }
+  .word {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .count {
+    flex: none;
+    opacity: 0.55;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

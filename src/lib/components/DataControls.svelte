@@ -11,8 +11,9 @@
   import Query from "$lib/components/Query.svelte";
   import { t, lang } from "$lib/i18n";
 
-  // toggleOnly: just the "only the latest" box, without summary or filters
-  let { floating = true, toggleOnly = false } = $props();
+  let { floating = true, toggleOnly = false, part = "all", autoCycle = true, stable = false } = $props();
+  let showSummary = $derived(!toggleOnly && part !== "filters");
+  let showFilters = $derived(part !== "summary");
 
   let lastActivity = $state(Date.now());
   let cycling = $state(false);
@@ -32,7 +33,9 @@
 
   function setShowOnlyLatest(val) {
     markActivity();
-    if (val) {
+    if (val && stable) {
+      filters.update((f) => ({ ...f, showOnlyLatest: true }));
+    } else if (val) {
       filters.set(createFilterState({ showOnlyLatest: true }));
     } else {
       filters.update((f) => ({ ...f, showOnlyLatest: false }));
@@ -40,7 +43,7 @@
   }
 
   $effect(() => {
-    if (toggleOnly) return;
+    if (toggleOnly || part === "summary" || !autoCycle) return;
     const activityEvents = [
       "mousemove",
       "mousedown",
@@ -142,8 +145,8 @@
   let spanTotal = $derived(spanFor($articles));
 </script>
 
-<div class="controls" class:floating class:toggle-only={toggleOnly}>
-  {#if !toggleOnly}
+<div class="controls" class:floating class:toggle-only={toggleOnly || part !== "all"}>
+  {#if showSummary}
   <div>
     <h2>
       <span class="line-bg">
@@ -171,10 +174,11 @@
         </span>
       </p>
     </div>
-    <br />
+    {#if showFilters}<br />{/if}
   </div>
-  <br />
+  {#if showFilters}<br />{/if}
   {/if}
+  {#if showFilters}
   <div>
     {#if !toggleOnly}
       <p>
@@ -182,7 +186,7 @@
           {$t("controls_filter")}
         </span>
       </p>
-      <Query labels={false} />
+      <Query labels={false} {stable} />
     {/if}
 
     <label class="inline-checkbox">
@@ -194,6 +198,7 @@
       {$t("controls_onlyLatest")}
     </label>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -257,7 +262,6 @@
     color: var(--color-2);
   }
 
-
   label {
     font-family: Arial, Helvetica, sans-serif;
   }
@@ -287,8 +291,7 @@
 
   .inline-checkbox input[type="checkbox"] {
     accent-color: var(--color-1);
-    /* width: 1.8rem;
-    height: 1.8rem; */
+
     vertical-align: middle;
   }
 

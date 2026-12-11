@@ -3,7 +3,6 @@
 
   let { sheet } = $props();
 
-  // shrinks long reports to fit, measured once per report
   const sizes = new Map();
   function fitText(content, sheet) {
     const article = content.parentElement;
@@ -150,7 +149,7 @@
     padding-left: 1.1em;
   }
   address li::marker {
-    color: #e40523; /* Berlin red */
+    color: #e40523;
   }
   article :global(*) {
     font-family: Arial, Helvetica, sans-serif;

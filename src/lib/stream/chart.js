@@ -1,9 +1,8 @@
-import { CHAR_RATIO } from "../timeline-categorical/config.js";
-import { makeBands, typeScale, timeScale } from "./streamItems.js";
-import { layoutStreams, makeWave } from "./streamLayout.js";
+import { CHAR_RATIO } from "$lib/timeline/config.js";
+import { makeBands, typeScale, timeScale } from "./items.js";
+import { layoutStreams, makeWave } from "./layout.js";
 import { CM, MIN_TEXT_PT } from "./config.js";
 
-/** Period and sizes on paper, from the params of the print. */
 export function paper(params) {
   const start = new Date(Number(params.fromYear) || 2020, 0, 1);
   const end = new Date(Math.max(+params.fromYear + 1, Number(params.toYear) || 2027), 0, 1);
@@ -20,7 +19,6 @@ export function paper(params) {
   };
 }
 
-/** The whole chart: every stream with its reports placed. Null if it is empty. */
 export function streamChart(items, categories, params, o) {
   const { type, W, xOf, FS } = o.paper;
   const bands = makeBands(items, categories, {
@@ -30,12 +28,15 @@ export function streamChart(items, categories, params, o) {
     shades: o.shades,
     translatedMap: o.translatedMap,
     snip: o.snip,
+    snipCap: Number(params.maxSnip) || 0,
     labelEvery: Math.max(20, Number(params.labelEveryCm) || 150) * CM,
     langMode: params.langMode,
     dateMode: params.dateMode,
     bandPerLang: params.bandPerLang,
     fillGaps: params.fillGaps,
     showLabels: params.showLabels,
+    labelPad: Math.max(0, Number(params.labelPad) || 0),
+    slope: Math.min(1, Math.max(0.05, Number(params.maxSlope) || 0.25)),
   });
   if (!bands.length) return null;
   return layoutStreams(bands, {

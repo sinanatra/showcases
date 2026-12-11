@@ -45,20 +45,7 @@ export const growthParams = {
 
 export const growthModes = Object.keys(growthParams);
 
-/**
- * Applies the growth direction algorithm shared by both sketch visualizations.
- *
- * @param {object} p - p5 instance
- * @param {object} dir - p5.Vector (already copied from br.dir0)
- * @param {object} br - branch/particle object
- * @param {object} tip - current tip position vector
- * @param {object} gp - growth params for the current mode
- * @param {string} growthMode - active growth mode name
- * @param {number} simFrame - current simulation frame
- * @param {number} scale - scene scale factor
- * @param {{ x: number, y: number }} vortexCenter - center point used by "vortex" mode
- * @returns {object} normalized direction vector
- */
+/** @param {object} p - p5 instance @param {object} dir - p5.Vector (already copied from br.dir0) @param {object} br - branch/particle object @param {object} tip - current tip position vector @param {object} gp - growth params for the current mode @param {string} growthMode - active growth mode name @param {number} simFrame - current simulation frame @param {number} scale - scene scale factor @param {{ x: number, y: number }} vortexCenter - center point used by "vortex" mode @returns {object} normalized direction vector */
 export function applyGrowthDirection(
   p,
   dir,

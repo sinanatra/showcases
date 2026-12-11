@@ -16,7 +16,7 @@
 
   let translations = $state(null);
   let open = $state(false);
-  let view = $state.raw(null); // curated view
+  let view = $state.raw(null);
 
   $effect(() => {
     loadArticles();
@@ -28,7 +28,7 @@
   const all = $derived([...$articles].sort((a, b) => date(b) - date(a)));
 
   const reports = $derived.by(() => {
-    translations; // re-run for the English
+    translations;
     return applyFilters(all, {
       ...(view?.filters ?? $filters),
       textLang: "both",

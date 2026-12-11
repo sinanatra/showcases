@@ -20,7 +20,15 @@ export function createSketch({
   pinTooltip,
   snippetFor,
   registerControls,
+  interactive = true,
+  getSpotlight = () => "",
+  size = null,
+  density = null,
+  onGrown = () => {},
 }) {
+  const viewW = () => size?.w ?? window.innerWidth;
+  const viewH = () => size?.h ?? window.innerHeight;
+  const pixelRatio = () => density ?? Math.min(window.devicePixelRatio || 1, 2);
   return (p) => {
     const data = vizData;
     const params = () => growthParams[growthMode] || growthParams.fungal;
@@ -32,8 +40,7 @@ export function createSketch({
     let branches = [];
     const clampPanValue = (val) =>
       typeof val === "number" && Number.isFinite(val) ? val : 0;
-    // Narrow screens start further out, to show as much of the drawing as wide ones.
-    const widthFit = noZoom ? 1 : Math.min(1, window.innerWidth / 720);
+    const widthFit = noZoom ? 1 : Math.min(1, viewW() / 720);
     let initialPan = {
       x: clampPanValue(startPan?.x) / widthFit,
       y: clampPanValue(startPan?.y) / widthFit,
@@ -83,6 +90,91 @@ export function createSketch({
     zoom = initialZoomValue;
     targetZoom = initialZoomValue;
 
+    let spotKey = null;
+    let grownSent = false;
+    let spotBranches = [];
+    const spotColor = "rgb(231, 233, 91)";
+    let placed = [];
+    let spotLayer = null;
+    let spotLayerCtx = null;
+    let spotSet = null;
+    let spotIndex = 0;
+    const SPOT_SLICE = 40000;
+
+    function updateSpotlight() {
+      const want = getSpotlight?.() || "";
+      if (want === spotKey) return;
+      spotKey = want;
+      needsPaint = true;
+      spotBranches = [];
+      spotSet = null;
+      if (Array.isArray(want)) {
+        const urls = new Set(want);
+        if (!urls.size) return;
+        spotSet = new Set(branches.filter((br) => urls.has(br.url)));
+        spotIndex = 0;
+        if (!spotLayer) {
+          spotLayer = document.createElement("canvas");
+          spotLayerCtx = spotLayer.getContext("2d");
+        }
+        spotLayer.width = worldCanvas.width;
+        spotLayer.height = worldCanvas.height;
+      } else if (want) {
+        spotBranches = branches.filter((br) => br.url === want);
+      }
+    }
+
+    function buildSpotLayer() {
+      if (!spotSet || spotIndex >= placed.length) return;
+      const ctx = spotLayerCtx;
+      const sourceSize = glyphCell * worldDensity;
+      const end = Math.min(placed.length, spotIndex + SPOT_SLICE);
+      let mode = "";
+      for (; spotIndex < end; spotIndex++) {
+        const l = placed[spotIndex];
+        const glyph = glyphs.get(l.ch);
+        if (!glyph) continue;
+        const on = spotSet.has(l.br);
+        const want = on ? "source-over" : "destination-out";
+        if (want !== mode) {
+          ctx.globalCompositeOperation = mode = want;
+          ctx.fillStyle = on ? spotColor : "#000";
+        }
+        const cos = Math.cos(l.a) * worldDensity;
+        const sin = Math.sin(l.a) * worldDensity;
+        ctx.setTransform(cos, sin, -sin, cos, l.x * worldDensity, l.y * worldDensity);
+        ctx.fillRect(-glyph.tileWidth / 2, -segmentLength - tileHeight / 2, glyph.tileWidth, tileHeight);
+        if (on) ctx.drawImage(glyphSheet, glyph.sx, glyph.sy, sourceSize, sourceSize, -glyphCell / 2, -segmentLength - glyphCell / 2, glyphCell, glyphCell);
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "source-over";
+      needsPaint = true;
+    }
+
+    function drawSpotlight() {
+      if (!spotBranches.length) return;
+      const ctx = p.drawingContext;
+      const sourceSize = glyphCell * worldDensity;
+      p.push();
+      p.translate(p.width / 2, p.height / 2);
+      p.scale(zoom);
+      p.translate(pan.x - bufferCenter.x, pan.y - bufferCenter.y);
+      ctx.fillStyle = spotColor;
+      for (const br of spotBranches) {
+        for (const l of br.letters) {
+          const glyph = glyphs.get(l.ch);
+          if (!glyph) continue;
+          ctx.save();
+          ctx.translate(l.x, l.y);
+          ctx.rotate(l.a);
+          ctx.fillRect(-glyph.tileWidth / 2, -segmentLength - tileHeight / 2, glyph.tileWidth, tileHeight);
+          ctx.drawImage(glyphSheet, glyph.sx, glyph.sy, sourceSize, sourceSize, -glyphCell / 2, -segmentLength - glyphCell / 2, glyphCell, glyphCell);
+          ctx.restore();
+        }
+      }
+      p.pop();
+    }
+
     function resetView() {
       targetPan = { ...initialPan };
       pan = { ...targetPan };
@@ -104,8 +196,6 @@ export function createSketch({
       resetView,
     });
 
-    // All letters live on one sheet, whatever their colour: the tile behind a
-    // letter is a plain rectangle, so a colour needs no canvas of its own.
     function buildGlyphs(sentences) {
       const letters = [...new Set(sentences.join("").split(""))];
       const cols = Math.ceil(Math.sqrt(letters.length));
@@ -230,6 +320,7 @@ export function createSketch({
         title: snippet0.title,
         terms: snippet0.terms,
         renderOffset: startMargin,
+        letters: [],
       });
       for (let i = 1; i < data.length; i++) {
         const angle = p.random(-Math.PI * 0.85, -Math.PI * 0.05);
@@ -267,6 +358,7 @@ export function createSketch({
           title: snippet.title,
           terms: snippet.terms,
           renderOffset: 0,
+          letters: [],
         });
       }
       return result;
@@ -285,8 +377,8 @@ export function createSketch({
     }
 
     p.setup = () => {
-      p.pixelDensity(Math.min(window.devicePixelRatio || 1, 2));
-      p.createCanvas(window.innerWidth, window.innerHeight);
+      p.pixelDensity(pixelRatio());
+      p.createCanvas(viewW(), viewH());
       p.colorMode(p.HSB);
       p.textAlign(p.CENTER, p.CENTER);
       p.textSize(9 * scale);
@@ -296,23 +388,26 @@ export function createSketch({
         letterHitboxes = [];
         return;
       }
-      const base = Math.max(window.innerWidth, window.innerHeight);
-      // Room for the longest reports whatever the screen. Phones differ only in
-      // the buffer's resolution: iOS leaves a canvas above 4096² blank.
+      const base = Math.max(viewW(), viewH());
       const size = Math.min(4200, Math.max(2100, Math.floor(base * 2.1)));
       const maxSide = isMobile ? 4096 : 8400;
-      worldDensity = Math.min(window.devicePixelRatio || 1, maxSide / size);
+      const roomW = size;
+      const roomH = size;
+      worldDensity = Math.min(pixelRatio(), maxSide / size);
 
-      bufferCenter = { x: size / 2, y: size / 2 };
-      bufferBounds = { left: 0, right: size, top: 0, bottom: size };
+      bufferCenter = { x: roomW / 2, y: roomH / 2 };
+      bufferBounds = { left: 0, right: roomW, top: 0, bottom: roomH };
       worldCanvas = document.createElement("canvas");
-      worldCanvas.width = worldCanvas.height = Math.floor(size * worldDensity);
+      worldCanvas.width = Math.floor(roomW * worldDensity);
+      worldCanvas.height = Math.floor(roomH * worldDensity);
       worldCtx = worldCanvas.getContext("2d");
       worldCtx.fillStyle = "#000";
       worldCtx.fillRect(0, 0, worldCanvas.width, worldCanvas.height);
-      branches = setupBranches(data, size, size);
+      branches = setupBranches(data, roomW, roomH);
+      placed = [];
       buildGlyphs(branches.map((br) => br.sentence));
       branches.forEach((br) => br.nodes.forEach(addToBuckets));
+
       pan = { ...initialPan };
       targetPan = { ...initialPan };
       simFrame = 0;
@@ -326,7 +421,13 @@ export function createSketch({
         return;
       }
 
+      updateSpotlight();
+      buildSpotLayer();
       const growing = branches.some((br) => !br.finished);
+      if (!growing && !grownSent) {
+        grownSent = true;
+        onGrown?.();
+      }
       const moving =
         Math.abs(targetPan.x - pan.x) > 0.01 ||
         Math.abs(targetPan.y - pan.y) > 0.01 ||
@@ -410,7 +511,11 @@ export function createSketch({
             const py = p.lerp(v0.y, v1.y, tnorm);
             const ang = p.atan2(v1.y - v0.y, v1.x - v0.x);
             drawLetter(br.sentence[ci], br.action || br.kw || "", px, py, ang);
-            if (ci % 3 === 0) {
+            const placedLetter = { x: px, y: py, a: ang, ch: br.sentence[ci], br };
+            br.letters.push(placedLetter);
+            placed.push(placedLetter);
+            if (spotBranches.includes(br)) needsPaint = true;
+            if (interactive && ci % 3 === 0) {
               letterHitboxes.push({
                 worldX: px,
                 worldY: py,
@@ -443,7 +548,11 @@ export function createSketch({
         bufferBounds.right,
         bufferBounds.bottom
       );
+      if (spotSet && spotLayer) {
+        p.drawingContext.drawImage(spotLayer, -bufferCenter.x, -bufferCenter.y, bufferBounds.right, bufferBounds.bottom);
+      }
       p.pop();
+      drawSpotlight();
       if (firstDraw && letterHitboxes.length > 0) {
         firstDraw = false;
         setTimeout(() => {
@@ -452,17 +561,26 @@ export function createSketch({
       }
     };
 
-    // Release the buffers now: phones run out of canvas memory before the garbage collector comes.
     p.registerMethod("remove", () => {
       if (worldCanvas) worldCanvas.width = 0;
+      if (spotLayer) spotLayer.width = 0;
+      placed = [];
       if (glyphSheet) glyphSheet.width = 0;
     });
+
+    p.windowResized = () => {
+      needsPaint = true;
+      if (size) return;
+      p.resizeCanvas(viewW(), viewH());
+    };
+
+    if (!interactive) return;
 
     p.mousePressed = () => {
       dragging = true;
       lastX = p.mouseX;
       lastY = p.mouseY;
-      p.mouseMoved(); // a tap has no hover before it
+      p.mouseMoved();
       if (getHoveredHitbox()?.url) {
         pinTooltip();
       }
@@ -487,11 +605,6 @@ export function createSketch({
       if (noZoom || disableScrollZoom) return;
       const f = e.deltaY < 0 ? 1.08 : 1 / 1.08;
       zoomBy(f);
-    };
-
-    p.windowResized = () => {
-      needsPaint = true;
-      p.resizeCanvas(window.innerWidth, window.innerHeight);
     };
 
     p.mouseOut = () => {

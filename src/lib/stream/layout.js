@@ -1,16 +1,4 @@
-/**
- * Stacks streams of text bottom to top, each as thick as its text needs.
- * @param {Array<{ id: string, items: Array<{ x: number, len: number, h: number, lines: any[], joint?: any }> }>} bands
- *   x = where an item would like to start, len = its length, h = its height in lines
- * @param {{ W: number, lineH: number, grid: number, sigma: number, room: number, slack: number, bandGap: number, slope: number, order: string[], fill: boolean, charRatio: number, textFs: number, wave?: (x: number, y: number) => number }} o
- *   sigma = how far the amount of text is smoothed along time,
- *   room = how much more room a stream has than its text needs (1.1 = 10 %),
- *   slack = how much earlier than its place an item may start,
- *   bandGap = room between two streams, in lines,
- *   slope = steepest an edge between two streams may be (height / width),
- *   order = stream ids bottom to top,
- *   fill = items with a `joint` grow into the gaps beside them
- */
+/** @param {Array<{ id: string, items: Array<{ x: number, len: number, h: number, lines: any[], joint?: any }> }>} bands @param {{ W: number, lineH: number, grid: number, sigma: number, room: number, slack: number, bandGap: number, slope: number, order: string[], fill: boolean, charRatio: number, textFs: number, wave?: (x: number, y: number) => number }} o */
 export function layoutStreams(bands, o) {
   const W = o.W;
   const n = Math.ceil(W / o.grid) + 1;
@@ -174,7 +162,6 @@ function arcAt(line, x) {
   return line.arc[i] + (line.arc[i + 1] - line.arc[i]) * (f - i);
 }
 
-/** Point and direction at a length `s` along a line. */
 export function pointAt(line, s) {
   const { arc, xs, ys } = line;
   let lo = 0,
@@ -185,16 +172,27 @@ export function pointAt(line, s) {
     else hi = mid;
   }
   const t = Math.min(1, Math.max(0, (s - arc[lo]) / (arc[hi] - arc[lo] || 1)));
-  const dx = xs[hi] - xs[lo],
-    dy = ys[hi] - ys[lo];
-  return { x: xs[lo] + dx * t, y: ys[lo] + dy * t, angle: Math.atan2(dy, dx) };
+  // Catmull-Rom through the samples: no kinks, the direction turns smoothly
+  const n = xs.length - 1;
+  const a = Math.max(0, lo - 1),
+    d = Math.min(n, hi + 1);
+  const spline = (v) => {
+    const p0 = v[a],
+      p1 = v[lo],
+      p2 = v[hi],
+      p3 = v[d];
+    const t2 = t * t,
+      t3 = t2 * t;
+    return [
+      0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3),
+      0.5 * (-p0 + p2 + 2 * (2 * p0 - 5 * p1 + 4 * p2 - p3) * t + 3 * (-p0 + 3 * p1 - 3 * p2 + p3) * t2),
+    ];
+  };
+  const [x, dx] = spline(xs);
+  const [y, dy] = spline(ys);
+  return { x, y, angle: Math.atan2(dy, dx) };
 }
 
-/**
- * A slow wave that bends all lines up and down: Perlin noise along x, which
- * changes only slowly from one line to the next, so lines near each other move
- * almost together.
- */
 export function makeWave({ amplitude, length, seed = 1 }) {
   if (!amplitude || !length) return () => 0;
   const noise = perlin(seed);
@@ -273,9 +271,6 @@ function pour(items, thick, o) {
           const start = Math.max(first, Math.min(ideal, b - item.len));
           if (start + item.len <= b) {
             const off = Math.abs(start - ideal);
-            // the empty room it would leave behind the item before it on
-            // these lines: of two places as near its date, the tighter one,
-            // so no gap stays open behind a long item such as a name
             let last = 0;
             for (let j = k; j < k + item.h; j++)
               last = Math.max(last, endOf(j));
@@ -396,7 +391,6 @@ function extend(placed, room, o) {
     );
     if (!got) continue;
     let added = got.t.map((x, i) => x.length - now[i]);
-    // shift left by at most half of what is added, so the word stays centred
     const left = Math.min(before, (Math.max(...added) * cw) / 2);
     if (added.some((a, i) => a * cw - left > room0.get(lines[i]).after + 0.5)) {
       got = widest(
@@ -417,7 +411,6 @@ function extend(placed, room, o) {
   }
 
   for (const p of placed) {
-    // two characters of the text, also after a (bigger) category name
     const gap = 2 * (o.textFs ?? p.item.lines[0].fs) * o.charRatio;
     p.lo = Math.min(...p.item.lines.map((l) => p.start - (l.shift ?? 0)));
     p.hi =
@@ -426,7 +419,6 @@ function extend(placed, room, o) {
   }
 }
 
-/** Width of runs of text, each in its own size; a run set `under` another takes none. */
 export function runsWidth(runs, fs, charRatio) {
   return runs.reduce(
     (a, r) => a + (r.under ? 0 : r.text.length * (r.fs ?? fs) * charRatio),

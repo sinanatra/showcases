@@ -2,7 +2,7 @@
   import { createEventDispatcher } from "svelte";
   import DataViz from "$lib/components/DataViz.svelte";
 
-  let { 
+  let {
     scene = {},
     index = 0,
     infoInteractive = true,
@@ -168,7 +168,7 @@
     top: 1rem;
     right: 1rem;
     display: flex;
-    /* flex-direction: column; */
+
     gap: 0.5rem;
     z-index: 3;
   }
@@ -176,7 +176,7 @@
     width: 25px;
     height: 25px;
     font-size: 1rem;
-    /* border-radius: 50%; */
+
     border: none;
     background: white;
     color: black;

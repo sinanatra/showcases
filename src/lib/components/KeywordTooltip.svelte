@@ -1,7 +1,7 @@
 <script>
   import { highlightTerms } from "$lib/utils/highlightTerms.js";
   import { t } from "$lib/i18n";
-  let { 
+  let {
     hoveredText = "",
     hoveredTitle = "",
     hoveredUrl = "",
@@ -44,7 +44,7 @@
     color: #cccccc;
     padding: 5px 10px;
     z-index: 10;
-    /* pointer-events: none; */
+
     box-shadow: 0 2px 24px #0008;
     max-width: 450px;
     min-width: 140px;

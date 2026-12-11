@@ -24,7 +24,6 @@ function queryRegex(query) {
   return new RegExp(`${WORD_REST}(?:${alt})${WORD_REST}`, "giu");
 }
 
-// in one pass, so neither ends up inside the other's tag; a word that is both is a search
 function highlight(text, keywords, search) {
   const safe = escapeHtml(text);
   const sources = [search, keywords].filter(Boolean).map((re) => re.source);
@@ -35,7 +34,6 @@ function highlight(text, keywords, search) {
   );
 }
 
-// translations are per sentence, and sentences can cross a line break
 function englishParagraphs(text, map) {
   const paragraphs = [[]];
   let pos = 0;
@@ -68,7 +66,6 @@ function tagsOf(d) {
   return kept.map((w) => w[0].toUpperCase() + w.slice(1));
 }
 
-// map = German -> English, or null
 export function toSheet(d, query = "", map = null) {
   const keywords = keywordRegex(d.KeywordMatch, !!map);
   const search = query ? queryRegex(query) : null;

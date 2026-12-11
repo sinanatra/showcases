@@ -40,7 +40,6 @@
     text-decoration: none;
   }
   .card:hover {
-    /* background: var(--color-1); */
     color: var(--color-1);
   }
   .card.disabled {

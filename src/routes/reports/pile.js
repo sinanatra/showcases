@@ -1,14 +1,14 @@
-export const W = 500; // px
+export const W = 500;
 export const H = W * Math.SQRT2;
-export const GAP = 8; // px
-export const STRIPS = 12; // a sheet is cut into strips so it can curve
-export const TILT_X = 44; // deg
-export const TILT_Z = -25; // deg
-export const STEP = 0.6; // screens of scroll per report
-export const FLIGHT = 1.5; // steps per flight
+export const GAP = 8;
+export const STRIPS = 12;
+export const TILT_X = 44;
+export const TILT_Z = -25;
+export const STEP = 0.6;
+export const FLIGHT = 1.5;
 
-const FILL = 0.95; // share of the screen
-const EXIT = 0.9; // the curl leaves the screen sooner
+const FILL = 0.95;
+const EXIT = 0.9;
 
 const radians = (deg) => (deg * Math.PI) / 180;
 const tiltX = radians(TILT_X);

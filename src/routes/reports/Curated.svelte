@@ -1,5 +1,4 @@
 <script>
-  // {n} and {total} in curated.json are counted from the data
   import { articles, applyFilters } from "$lib/stores";
   import { lang } from "$lib/i18n";
   import views from "./curated.json";

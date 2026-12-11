@@ -1,5 +1,4 @@
 <script>
-  // the movement is all CSS, driven by --t: 0 = on the pile, 1 = gone
   import Sheet from "./Sheet.svelte";
   import { W, H, STRIPS, TILT_X, TILT_Z, flightOf } from "./pile.js";
 
@@ -79,7 +78,7 @@
 
   .face {
     position: absolute;
-    inset: 0 0 -1px; /* no seam between strips */
+    inset: 0 0 -1px;
     overflow: hidden;
     backface-visibility: hidden;
   }

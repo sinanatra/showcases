@@ -10,8 +10,8 @@
   const LINE_HEIGHT = 22;
   const DATE_FONT_SIZE = 13;
   const SNIPPET_LENGTH = 200;
-  const TICK_PX = 300; // one date label every this many pixels
-  const RIGHT_PAD = 600; // room for the last rows' text
+  const TICK_PX = 300;
+  const RIGHT_PAD = 600;
   const MAX_WIDTH = 10000;
 
   let translations = $state.raw({});
@@ -45,7 +45,6 @@
     };
   }
 
-  /** The passage of a report around the word it matched (or the search text), in the page language. */
   function snippet(a) {
     const text = a.Text || "";
     const lower = text.toLowerCase();
@@ -69,7 +68,6 @@
     if (english) {
       const sentences = splitSentences(text);
       if ($filters.text && $filters.textLang === "en") {
-        // the search text is English: quote the translated sentence that contains it
         const q = $filters.text.toLowerCase();
         const hit = sentences
           .map((s) => translations[s])
@@ -109,7 +107,6 @@
       .map(({ a, date }) => ({ date, url: a.URL, ...snippet(a) })),
   );
 
-  // Time runs left (newest) to right (oldest); the width grows with the time span.
   let scale = $derived.by(() => {
     if (!rows.length) return null;
     const end = +rows[0].date,

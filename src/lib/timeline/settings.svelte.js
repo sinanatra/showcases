@@ -56,10 +56,9 @@ export const isChanged = () => KEYS.some((k) => settings[k] !== defaults[k]);
 export const charW = () => settings.FS * settings.CHAR_RATIO;
 export const distCW = () => settings.DIST_FS * settings.CHAR_RATIO;
 export const dateCW = () => settings.DATE_FS * settings.CHAR_RATIO;
-// one line of text with its background box
 export const boxH = () => settings.FS * (settings.BOX_ASCENT + settings.BOX_DESCENT) + 2 * settings.BOX_PAD;
-export const boxAbove = () => settings.FS * settings.BOX_ASCENT + settings.BOX_PAD;   // box top above the baseline
-export const boxBelow = () => settings.FS * settings.BOX_DESCENT + settings.BOX_PAD;  // box bottom below it
+export const boxAbove = () => settings.FS * settings.BOX_ASCENT + settings.BOX_PAD;
+export const boxBelow = () => settings.FS * settings.BOX_DESCENT + settings.BOX_PAD;
 export const lineH = () => boxH() + settings.ITEM_ROW_GAP;
 export const lineHBoth = () => 2 * settings.FS * (settings.BOX_ASCENT + settings.BOX_DESCENT) + settings.STACK_GAP + 2 * settings.BOX_PAD + settings.ITEM_ROW_GAP;
 export const axisPad = () => settings.AXIS_LABEL_GAP + settings.DATE_FS + settings.YEAR_FS + 20;

@@ -1,8 +1,8 @@
 <svelte:options namespace="svg" />
 
 <script>
-  import { TICK_STROKE, TICK_COLOR_YEAR, TICK_COLOR, TICK_COLOR_MID, DEFAULT_REVERSED } from "./config.js";
-  import { settings, dateCW } from "./settings.svelte.js";
+  import { TICK_STROKE, TICK_COLOR_YEAR, TICK_COLOR, TICK_COLOR_MID, DEFAULT_REVERSED } from "$lib/timeline/config.js";
+  import { settings, dateCW } from "$lib/timeline/settings.svelte.js";
 
   let TOP_PAD = $derived(settings.TOP_PAD);
   let DATE_FS = $derived(settings.DATE_FS);

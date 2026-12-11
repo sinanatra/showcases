@@ -2,16 +2,17 @@ import { parseDateLoose } from "$lib/utils/parseDate";
 import { detectRegion } from "$lib/utils/detectRegion";
 import { normalizeDistrict } from "$lib/constants/districts";
 import { pairedSnippet } from "$lib/utils/pairedSnippet";
-import { CHAR_RATIO } from "../timeline-categorical/config.js";
+import { splitSentences } from "$lib/utils/sentences.js";
+import { CHAR_RATIO } from "$lib/timeline/config.js";
 import {
   matchesCategory,
   snippetSegments,
   translateSegment,
   findBoilerplate,
   groupBranchesBySentence,
-} from "../timeline-categorical/catTimeline.js";
-import { runsWidth } from "./streamLayout.js";
-import { LANG_GAP, LANG_TURN } from "./streamCanvas.js";
+} from "$lib/timeline/catTimeline.js";
+import { runsWidth } from "./layout.js";
+import { LANG_GAP, LANG_TURN } from "./canvas.js";
 import {
   ASCENT,
   DESCENT,
@@ -22,8 +23,6 @@ import {
   STACK_SCALE,
   SHADE_DARKEST,
   SHADE_LIGHTEST,
-  FADE_BOTTOM,
-  FADE_TOP,
   LANG_DARKEN,
 } from "./config.js";
 
@@ -32,7 +31,6 @@ const pad2 = (n) => String(n).padStart(2, "0");
 const stamp = (d) =>
   `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${pad2(d.getFullYear() % 100)}`;
 
-/** Sizes of everything, from the text size and the category name size. */
 export function typeScale(fs, namePt) {
   const lineH = fs * LINE_RATIO;
   const stackFs = fs * STACK_SCALE;
@@ -43,7 +41,6 @@ export function typeScale(fs, namePt) {
     baseline: (lineH - fs * (ASCENT + DESCENT)) / 2 + fs * ASCENT,
     noteFs: fs * NOTE_SCALE,
     labelFs: namePt > 0 ? namePt : fs * LABEL_SCALE,
-    // date over district, together no taller than the letters of the text
     stackFs,
     dateDy: -ASCENT * fs + CAP_HEIGHT * stackFs,
     placeDy: DESCENT * (fs - stackFs),
@@ -55,7 +52,10 @@ export const timeScale = (start, end, reversed, width) => (date) => {
   return (reversed ? 1 - t : t) * width;
 };
 
-/** One item per report and stream it belongs to, and how many each category has. */
+// summaries, statistics, announcements: not single incidents
+const NOT_INCIDENT =
+  /bilanz|kriminalstatistik|straftaten in brandenburg nehmen|^bericht \d{4}:|kriminalitätsbelasteten orten|aktionstag|strategiekonferenz|respektpreis|beobachtungsobjekt|leitfaden zur verfolgung|weihnachtskonzert/i;
+
 export function buildItems(articles, categories, o) {
   const counts = Object.fromEntries(categories.map((c) => [c.id, 0]));
   findBoilerplate(articles);
@@ -66,7 +66,7 @@ export function buildItems(articles, categories, o) {
     const region = detectRegion(a);
     if (region === "Berlin" && !o.showBerlin) continue;
     if (region === "Brandenburg" && !o.showBrandenburg) continue;
-    if (/bilanz/i.test(a.Title || "")) continue;
+    if (NOT_INCIDENT.test(a.Title || "")) continue;
     const date = parseDateLoose(a.ExtractedDate || a.Date);
     if (!date || date < o.start || date >= o.end) continue;
 
@@ -82,7 +82,8 @@ export function buildItems(articles, categories, o) {
       raw: a,
       district: normalizeDistrict(a.ExtractedDistrict, region),
     };
-    for (const catIds of groupBranchesBySentence(p, matched)) {
+    const groups = o.oneEach ? matched.map((c) => [c.id]) : groupBranchesBySentence(p, matched);
+    for (const catIds of groups) {
       for (const id of catIds) counts[id]++;
       const cat = matched.find((c) => c.id === catIds[0]);
       if (!cat.on) continue;
@@ -92,7 +93,6 @@ export function buildItems(articles, categories, o) {
         catId: cat.id,
         catIds,
         color: paint.color,
-        colorEnd: paint.colorEnd ?? "#ffffff",
         highlightId: highlight?.id ?? null,
       };
       const segment = snippetSegments(item, categories)[0];
@@ -102,7 +102,6 @@ export function buildItems(articles, categories, o) {
   return { items, counts };
 }
 
-/** Stream ids bottom to top. */
 export function stackOrder(categories, counts, mode) {
   const ids = categories
     .filter((c) => isBranch(c) && c.on && (counts[c.id] ?? 0) > 0)
@@ -130,23 +129,12 @@ const mixHex = (a, b, f) =>
     )
     .join("");
 
-/** The band colour of each stream and where its gradient ends. */
 export function streamShades(order) {
   return Object.fromEntries(
-    order.map((id, i) => {
-      const f = order.length > 1 ? i / (order.length - 1) : 0;
-      return [
-        id,
-        {
-          band: mixHex(SHADE_DARKEST, SHADE_LIGHTEST, f),
-          fade: FADE_BOTTOM + (FADE_TOP - FADE_BOTTOM) * f,
-        },
-      ];
-    }),
+    order.map((id, i) => [id, { band: mixHex(SHADE_DARKEST, SHADE_LIGHTEST, order.length > 1 ? i / (order.length - 1) : 0) }]),
   );
 }
 
-// "…beleidigt" + "insulted…": no dots where one language meets the other
 const joinLangs = (parts, gap) =>
   parts
     .map((t, i) => (i ? t.replace(/^\s*…\s*/, "") : t))
@@ -158,14 +146,14 @@ const labelTexts = (cat) => [
   cat.label.toUpperCase(),
 ];
 
-// with both languages, German and English names take turns
 function labelItem(cat, x, n, o) {
   const t = o.type;
   const [de, en] = labelTexts(cat);
+  const pad = " ".repeat(o.labelPad || 0);
   const text =
-    o.langMode === "de" ? de : o.langMode === "en" ? en : n % 2 === 0 ? de : en;
+    pad + (o.langMode === "de" ? de : o.langMode === "en" ? en : n % 2 === 0 ? de : en) + pad;
   const fs = t.labelFs;
-  const h = Math.max(1, Math.ceil((fs * CAP_HEIGHT * 1.1) / t.lineH - 1e-6));
+  const h = Math.max(1, Math.ceil((fs * CAP_HEIGHT * 1.1 + fs * CHAR_RATIO * (o.slope || 0)) / t.lineH - 1e-6));
   const len = text.length * fs * CHAR_RATIO;
   return {
     x: Math.max(0, Math.min(x, o.width - len - 2 * t.charW)),
@@ -184,7 +172,6 @@ function labelItem(cat, x, n, o) {
   };
 }
 
-/** The items of each stream, with their lines of text, for layoutStreams. */
 export function makeBands(items, categories, o) {
   const t = o.type;
   const gap = 2 * t.charW;
@@ -207,19 +194,32 @@ export function makeBands(items, categories, o) {
         .filter((it) => it.catId === cat.id)
         .sort((a, b) => +a.date - +b.date);
       for (const it of own) {
-        const pair = pairedSnippet(it.text, it.segment, o.translatedMap);
+        const pair =
+          pairedSnippet(it.text, it.segment, o.translatedMap) ??
+          (o.langMode === "de" || o.langMode === "en"
+            ? pairedSnippet(it.text, { full: splitSentences(it.text || "")[0] ?? "", at: 0 }, o.translatedMap)
+            : null);
         const en =
           o.langMode === "de"
             ? ""
             : pair
-              ? pair.en(o.snip)
+              ? o.langMode === "en"
+                ? pair.enAlone(o.snip)
+                : pair.en(o.snip)
               : translateSegment(it.segment, o.translatedMap);
         const de =
-          o.langMode === "en" && en ? "" : pair ? pair.de(o.snip) : it.segment.text;
+          o.langMode === "en" && en
+            ? ""
+            : pair
+              ? o.langMode === "de"
+                ? pair.deAlone(o.snip)
+                : pair.de(o.snip)
+              : it.segment.text;
         const texts = [
           de && { text: de, style: "de" },
           en && { text: en, style: "en" },
         ].filter(Boolean);
+        if (!texts.length) continue;
 
         const date = stamp(it.date);
         const district = it.district || "";
@@ -248,18 +248,16 @@ export function makeBands(items, categories, o) {
               ];
         const lines = rows.map((runs, i) => line(i, runs));
 
-        // lines may grow into the room beside them, still centred on the word
         let joint = null;
         if (o.fillGaps && pair) {
           const grown = (n) => {
-            const d = de ? pair.de(n) : "",
-              e = en ? pair.en(n) : "";
+            const d = de ? (o.langMode === "de" ? pair.deAlone(n) : pair.de(n)) : "",
+              e = en ? (o.langMode === "en" ? pair.enAlone(n) : pair.en(n)) : "";
             return rows.length === 1 && d && e ? [join([d, e])] : [d, e].filter(Boolean);
           };
-          joint = { n: o.snip, max: pair.max + 2, texts: grown };
+          joint = { n: o.snip, max: Math.min(pair.max + 2, o.snipCap || Infinity), texts: grown };
         }
 
-        // starts at its date at the left end, ends at it at the right end
         const len = Math.max(...lines.map((l) => l.len));
         const at = o.xOf(it.date);
         const x = at - len * Math.min(1, Math.max(0, at / o.width));
@@ -275,11 +273,9 @@ export function makeBands(items, categories, o) {
               ...it,
               color: shade?.band ?? it.color,
               colorEn: shade && mixHex(shade.band, "#000000", LANG_DARKEN),
-              fadeAt: shade?.fade,
             };
         out.push({ x, len: len + gap, h: lines.length, lines, report, joint });
       }
-      // with both languages, every stream names itself in each at least once
       const [de, en] = labelTexts(cat);
       if (o.showLabels && o.langMode === "both" && labels === 1 && de !== en) {
         const first = out.find((i) => i.label);

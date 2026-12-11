@@ -1,7 +1,7 @@
 <script>
   import CategoryJsonEditor from "./CategoryJsonEditor.svelte";
   import TimelineExport from "$lib/components/TimelineExport.svelte";
-  import { settings, defaults, EDITABLE, saveSettings, resetSettings, isChanged } from "./settings.svelte.js";
+  import { settings, defaults, EDITABLE, saveSettings, resetSettings, isChanged } from "$lib/timeline/settings.svelte.js";
 
   let {
     categories = $bindable([]),

@@ -100,8 +100,6 @@
 </main>
 </div>
 
-<!-- <button type="button" on:click={copy}>Copy URLs</button> -->
-
 <style>
 
   .page {

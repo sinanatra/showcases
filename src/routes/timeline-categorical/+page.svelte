@@ -16,9 +16,9 @@
     DEFAULT_CATEGORIES,
     DEFAULT_SHOW_BERLIN, DEFAULT_SHOW_BRANDENBURG,
     DEFAULT_REVERSED, DEFAULT_TEXT_ALIGN,
-  } from "./config.js";
-  import { settings, charW, distCW, lineH, lineHBoth, axisPad, boxBelow } from "./settings.svelte.js";
-  import { matchesCategory, snippetSegments, placeItems, groupBranchesBySentence, segmentText, findBoilerplate } from "./catTimeline.js";
+  } from "$lib/timeline/config.js";
+  import { settings, charW, distCW, lineH, lineHBoth, axisPad, boxBelow } from "$lib/timeline/settings.svelte.js";
+  import { matchesCategory, snippetSegments, placeItems, groupBranchesBySentence, segmentText, findBoilerplate } from "$lib/timeline/catTimeline.js";
   import { download } from "$lib/utils/download";
   import { loadReportTranslations, englishText } from "$lib/utils/reportTranslations";
 
@@ -38,7 +38,6 @@
     translatedMap = await loadReportTranslations();
   }
 
-  // ── filters ───────────────────────────────────────────────────
   let showBerlin = $state(DEFAULT_SHOW_BERLIN);
   let showBrandenburg = $state(DEFAULT_SHOW_BRANDENBURG);
   function passesRegion(a) {
@@ -52,7 +51,6 @@
     return !/bilanz/i.test(a.Title || "");
   }
 
-  // ── state ─────────────────────────────────────────────────────
   let hasInitialFit = false;
   let ticks = $state.raw([]);
   let placed = $state.raw([]);
@@ -103,9 +101,6 @@
     branchCats = categories.filter((c) => c.type === "canonical");
     const highlightCats = categories.filter((c) => c.type !== "canonical");
 
-    // Live commentary: whatever is typed in the panel's search box highlights
-    // the reports containing it (German text or its English translation),
-    // ahead of the fixed commentary entries.
     const live = liveQuery.trim().toLowerCase();
     if (live.length >= 2) {
       const paint = highlightCats[0] ?? {};
@@ -134,7 +129,6 @@
       for (const cat of matchedHighlights) newCounts[cat.id]++;
       const matchedHighlight = matchedHighlights[0];
 
-     
       for (const catIds of groupBranchesBySentence(p, matchedBranches)) {
         for (const id of catIds) newCounts[id]++;
         const primaryCat = matchedBranches.find((c) => c.id === catIds[0]);
@@ -272,7 +266,6 @@
     baselineY = bl;
     placed = allPlaced;
 
-    // ── branch labels ────────────────────────────────────────────
     const LABEL_CLEARANCE = 50;
     const OUTLIER_PX = 100;
     const MARKER_LABEL_FS = settings.MARKER_LABEL_FS;
@@ -370,8 +363,6 @@
         );
         if (overlapsLabel && !force) return false;
 
-        // The path is made a little longer than the name at both ends: a name
-        // wider than its path loses the letters that fall off the ends.
         const extend = (from, to) => {
           const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
           const pad = halfW * 0.2 + MARKER_LABEL_FS;
@@ -504,7 +495,6 @@
     loadTranslations();
   });
 
-  // ── zoom ──────────────────────────────────────────────────────
   let svgEl = $state(null);
   let zoomTransform = $state(d3.zoomIdentity);
   let zoomBehavior = (null);
@@ -560,7 +550,6 @@
     zoomTo(printScale ? (printScale * 96) / 25.4 : 1);
   }
 
-  // ── export ────────────────────────────────────────────────────
   let exporting = $state(false);
   let exportingPng = $state(false);
   let exportingPdf = $state(false);
@@ -629,8 +618,6 @@
 
   async function injectFontStyle(clone) {
     if (!_fontB64) {
-      // The font file is local only (git-ignored): where it is missing, the SVG
-      // just names the font and does not embed it.
       const res = await fetch('/fonts/Pitch_Semibold.otf').catch(() => null);
       const bytes = res?.ok ? new Uint8Array(await res.arrayBuffer()) : null;
       if (bytes && String.fromCharCode(...bytes.slice(0, 4)) === 'OTTO') {
@@ -865,7 +852,6 @@
 
       flattenBranchLabels(clone);
 
-      // svg2pdf can't resolve CSS variables: write the font stack out.
       clone.querySelectorAll("[style]").forEach((el) => {
         const style = el.getAttribute("style");
         if (style && style.includes("var(--font-mono)")) {
@@ -896,14 +882,11 @@
         compress: true,
       });
 
-      // Embed Pitch Sans if its TTF is available (static/fonts/Pitch_Semibold.ttf —
-      // git-ignored, so it exists locally but not on the deployed site).
       let fontEmbedded = false;
       try {
         if (!_fontTtfB64) {
           const res = await fetch("/fonts/Pitch_Semibold.ttf");
           const bytes = new Uint8Array(await res.arrayBuffer());
-          // a real TrueType file starts with 00 01 00 00
           if (res.ok && bytes[0] === 0 && bytes[1] === 1 && bytes[2] === 0 && bytes[3] === 0) {
             let bin = "";
             for (const b of bytes) bin += String.fromCharCode(b);
@@ -919,11 +902,6 @@
       } catch {}
 
       if (!fontEmbedded) {
-        // Without the embedded font the text goes into the PDF as plain strings
-        // with brackets left as they are. A snippet cut inside a bracket
-        // ("…Promille) beschimpfte…") then ends the string early and strict
-        // readers reject the file (Illustrator: "Too few operands"). Brackets
-        // without a partner become square ones.
         console.warn("PDF export: Pitch Sans TTF not available, using a standard font.");
         const balance = (text) => {
           const chars = [...text];
@@ -945,8 +923,6 @@
 
       await pdf.svg(clone, { x: 0, y: 0, width: outW, height: outH });
       if (userUnit > 1) {
-        // The page scale (UserUnit) is a PDF 1.6 feature, but jsPDF labels the
-        // file 1.3 — some programs then ignore the scale or refuse the file.
         const bytes = new Uint8Array(pdf.output("arraybuffer"));
         bytes.set(new TextEncoder().encode("%PDF-1.6"), 0);
         download(new Blob([bytes], { type: "application/pdf" }), "timeline-categories.pdf");

@@ -1,23 +1,16 @@
-// Everything here is derived from /categories.json — edit categories there.
 import data from "../../../categories.json" with { type: "json" };
 import { escapeRe } from "../utils/textUtils.js";
 
-// "categories" define the dataset (their terms are searched in every scraped
-// report); "commentary" entries are searched only within the dataset.
 const datasetCategories = data.categories;
 
-/** where along a timeline box its gradient reaches colorEnd, in percent */
 export const GRADIENT_END_AT = data.gradientEndAt ?? 50;
 
-// Shape the timeline / map views work with.
 export const CATEGORIES = [
   ...datasetCategories.map((c) => ({
     ...c,
     keyword: c.id,
     type: c.highlight ? "text" : "canonical",
   })),
-  // commentary colours come from CSS (--highlight / --highlight-end in static/style.css);
-  // these are only the values used until the page has read them
   ...data.commentary.map((c) => ({
     color: "#ffe600",
     colorEnd: "#ffffff",
@@ -27,20 +20,16 @@ export const CATEGORIES = [
   })),
 ];
 
-// Every value KeywordMatch can hold (a matched term or the category id) -> category id.
 export const keywordsGroup = Object.fromEntries(
   datasetCategories.flatMap((c) =>
     [...c.terms, c.id].map((k) => [k.toLowerCase(), c.id]),
   ),
 );
 
-export const canonicalKeywords = datasetCategories.map((c) => c.id);
-
 export const KEYWORD_LABELS = Object.fromEntries(
   datasetCategories.map((c) => [c.id, { en: c.label, de: c.labelDe ?? c.label }]),
 );
 
-/** Every term of a category; `english` adds how they appear in the translations. */
 export function getKeywordVariants(canon, english = false) {
   if (!canon) return [];
   const variants = Object.entries(keywordsGroup)
@@ -62,9 +51,6 @@ function stemRegex(/** @type {string[]} */ stems) {
   );
 }
 
-// Same matching pipeline/filter.py does, so a term added to categories.json
-// shows up on reports already in the dataset before the pipeline has re-run
-// (and on older data files that still carry outdated KeywordMatch values).
 const AUGMENT_RULES = datasetCategories.map((c) => ({
   canon: c.id,
   terms: stemRegex(c.terms),

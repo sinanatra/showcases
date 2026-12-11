@@ -1,8 +1,8 @@
-import { keywordsGroup } from "../../lib/constants/categories.js";
+import { keywordsGroup } from "$lib/constants/categories.js";
 import { settings, charW, lineH } from "./settings.svelte.js";
-import { stripBoilerplate, isSentBoundary, splitSentences } from "../../lib/utils/sentences.js";
-import { detectRegion } from "../../lib/utils/detectRegion.js";
-import { findWord } from "../../lib/utils/textUtils.js";
+import { stripBoilerplate, isSentBoundary, splitSentences } from "$lib/utils/sentences.js";
+import { detectRegion } from "$lib/utils/detectRegion.js";
+import { findWord } from "$lib/utils/textUtils.js";
 
 export { stripBoilerplate, splitSentences };
 
@@ -44,9 +44,6 @@ export function segmentText(seg, translations, langMode) {
   return { de, en, stacked, deW, enW, gap, tw };
 }
 
-// Sentences that several reports share word for word (police boilerplate such as
-// "Die Kriminalpolizei ermittelt wegen…" or the standard reasoning of an assembly ban).
-// Quoting them makes different reports look like copies of each other.
 const BOILERPLATE_MIN_REPORTS = 3;
 let boilerplate = new Set();
 let boilerplateFor = null;
@@ -59,7 +56,6 @@ export function findBoilerplate(articles) {
   }
   boilerplate = new Set([...counts].filter(([, n]) => n >= BOILERPLATE_MIN_REPORTS).map(([k]) => k));
 }
-// Compared by how they begin, so small variations of the same formula still count.
 const sentenceKey = (s) => s.slice(0, 80).toLowerCase();
 const isBoilerplate = (s) => boilerplate.has(sentenceKey(s));
 
@@ -137,9 +133,6 @@ export function placeItems(preItems, xScale, labelFn, textAlign = "middle", rowH
   });
 }
 
-// A stretch of `max` characters of `text` with `centre` in its middle, cut at
-// word boundaries. Near either end the window slides instead of shrinking, so
-// the snippet keeps its length and the found word stays inside it.
 function windowAround(text, centre, max) {
   if (text.length <= max) return text;
   let s = Math.round(centre - max / 2);
@@ -153,8 +146,6 @@ function windowAround(text, centre, max) {
 export function translateSegment(seg, translations) {
   const en = translations?.[seg.full ?? seg.text];
   if (!en) return "";
-  // Centre the English on the translated word if it is there; otherwise on the
-  // same relative position the word has in the German sentence.
   const word = seg.word ? translations?.[seg.word.toLowerCase()] : "";
   const found = word ? findWord(en, word) : null;
   const centre = found ? (found.at + found.end) / 2 : en.length * (seg.at ?? 0);
@@ -256,8 +247,6 @@ function sentenceForCategory(item, cat) {
   if (pos === -1) pos = fallback;
   if (pos === -1) {
     if (shared === -1) return null;
-    // The term only occurs in boilerplate: show the headline, which is the
-    // one thing that tells such reports apart.
     if (item.title) return { text: item.title, key: "title", full: item.title };
     pos = shared;
   }
@@ -267,7 +256,6 @@ function sentenceForCategory(item, cat) {
   const key = `${sentStart}-${sentEnd}`;
 
   const sentence = clean.slice(sentStart, sentEnd).trim().replace(/\s+/g, " ");
-  // The word that was found, whole, and where its middle is in the sentence.
   let from = pos, to = pos;
   while (to < clean.length && /[\p{L}\p{N}-]/u.test(clean[to])) to++;
   const word = clean.slice(from, to);

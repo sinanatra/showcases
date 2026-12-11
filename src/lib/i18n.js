@@ -113,15 +113,6 @@ export const t = derived(
   ($lang) => (key) => dict[$lang]?.[key] ?? dict[fallback]?.[key] ?? key
 );
 
-export const tn = derived(lang, ($lang) => (base, count) => {
-  const form = Math.abs(count) === 1 ? "one" : "other";
-  return (
-    dict[$lang]?.[`${base}_${form}`] ??
-    dict[fallback]?.[`${base}_${form}`] ??
-    base
-  );
-});
-
 export function setLang(code) {
   if (availableLangs.includes(code)) lang.set(code);
 }

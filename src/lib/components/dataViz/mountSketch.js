@@ -1,4 +1,4 @@
-/** Runs a p5 sketch inside an element and removes it with the element, stopping its draw loop. */
+
 export function mountSketch(node, sketch) {
   let instance;
   let destroyed = false;

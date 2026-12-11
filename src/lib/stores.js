@@ -1,4 +1,3 @@
-// Shared state of the site: the dataset, the active filters, and what they leave.
 import { readable, writable, derived } from "svelte/store";
 import { lang } from "$lib/i18n";
 import { browser } from "$app/environment";
@@ -15,7 +14,6 @@ import { TIME_LABELS } from "$lib/constants/times";
 import { normalizeDistrict } from "$lib/constants/districts";
 import { englishText } from "$lib/utils/reportTranslations";
 
-// Re-exported so pages can take everything dataset-related from one place.
 export {
   parseDateLoose,
   keywordsGroup,
@@ -26,17 +24,15 @@ export {
   TIME_LABELS,
 };
 
-/** Every report of the dataset (static/all_merged.csv), filled by loadArticles(). */
 export const articles = writable([]);
 
-// ── filters ───────────────────────────────────────────────────
 const filterDefaults = {
-  region: "",       // "Berlin" | "Brandenburg"
+  region: "",
   district: "",
-  keyword: "",      // a category id from categories.json
+  keyword: "",
   year: "",
-  text: "",         // free text; "a,b" = either, "a+b" = both
-  textLang: "",     // "en" = match the translations, "both" = match the German text or the translations
+  text: "",
+  textLang: "",
   showOnlyLatest: false,
 };
 
@@ -55,7 +51,6 @@ const byNewest = (a, b) => {
   return 0;
 };
 
-/** The n newest reports of a list. */
 const newest = (list, n) => [...(Array.isArray(list) ? list : [])].sort(byNewest).slice(0, n);
 
 function splitOutsideQuotes(str, sepRegex) {
@@ -76,7 +71,6 @@ function splitOutsideQuotes(str, sepRegex) {
   return parts;
 }
 
-/** "a,b" matches either, "a+b" needs both; quotes keep a comma or plus literal. */
 function buildTextPredicate(query, textLang = "") {
   const orGroups = splitOutsideQuotes(String(query || "").trim(), /,/)
     .map((group) => splitOutsideQuotes(group, /\+/).map((term) => term.toLowerCase()))
@@ -117,39 +111,31 @@ export function applyFilters(list, f) {
 
   if (year) out = out.filter((a) => yearOf(a) === year);
 
-  // a search counts from 3 characters
   if (text?.trim().length >= 3) out = out.filter(buildTextPredicate(text, textLang));
 
   return showOnlyLatest ? newest(out, 1) : out;
 }
 
-/** Everything the filters leave (used by the timeline). */
 export const filtered = derived([articles, filters], ([$articles, $filters]) =>
   applyFilters($articles, $filters)
 );
 
-// ── the "latest" views ────────────────────────────────────────
 export const isMobile = readable(false, (set) => {
   if (!browser) return;
   set(/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent));
 });
 
-/** How many reports the drawing shows at once. */
-const recentCount = 450;
+export const recentLimit = writable(450);
 
-export const recent = derived(articles, ($articles) => newest($articles, recentCount));
+export const recent = derived([articles, recentLimit], ([$articles, $limit]) => newest($articles, $limit));
 
-// Filter first, then take the newest: a small category (or a rare search term)
-// whose reports are all older than the newest few hundred would otherwise show nothing.
 export const filteredData = derived(
-  [articles, filters],
-  ([$articles, $filters]) => newest(applyFilters($articles, $filters), recentCount)
+  [articles, filters, recentLimit],
+  ([$articles, $filters, $limit]) => newest(applyFilters($articles, $filters), $limit)
 );
 
-/** Set while the drawing is being recorded to video. */
 export const record = writable(false);
 
-// ── options for the filter dropdowns ──────────────────────────
 export const availableRegions = derived(articles, ($articles) =>
   Array.from(new Set(($articles ?? []).map(detectRegion).filter(Boolean))).sort()
 );
@@ -167,6 +153,18 @@ export const availableDistricts = derived([articles, filters], ([$articles, $fil
     if (d) set.add(d);
   }
   return Array.from(set).sort();
+});
+
+export const allKeywordsLabeled = derived([articles, lang], ([$articles, $lang]) => {
+  const present = new Set(
+    $articles
+      .flatMap((a) => (Array.isArray(a.KeywordMatch) ? a.KeywordMatch : []))
+      .map((k) => keywordsGroup[String(k).toLowerCase()] || String(k))
+      .filter(Boolean)
+  );
+  return [...present]
+    .sort((a, b) => a.localeCompare(b, "de"))
+    .map((canon) => ({ value: canon, label: KEYWORD_LABELS[canon]?.[$lang] ?? canon }));
 });
 
 export const availableKeywordsLabeled = derived(
