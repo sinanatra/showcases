@@ -1,28 +1,44 @@
 <script>
   // Billboard lines from static/exhibit/screensaver.md; "[drawing]" grows the
-  // fungal drawing, "[latest]" shows the newest reports (date, title).
+  // fungal drawing, "[latest]" types in the newest reports (date, district, incident).
   import { onMount } from "svelte";
   import DataViz from "$lib/components/DataViz.svelte";
 
-  /** @type {{ lines: string[], settings: Record<string, number>, latest?: (n: number) => {date: string, title: string}[], w: number, h: number, density: number, busy?: boolean }} */
+  /** @type {{ lines: string[], settings: Record<string, number>, latest?: (n: number) => {date: string, place: string, text: string}[], w: number, h: number, density: number, busy?: boolean }} */
   let { lines = [], settings, latest, w, h, density, busy = $bindable(false) } = $props();
 
   const SIZE = $derived(settings.size || 110);
-  const fits = $derived(Math.floor((w * 0.86) / (SIZE * 0.615)) * (Math.floor((h * 0.84) / (SIZE * 1.08)) - 1));
   const lineMs = () => (settings.seconds || 8) * 1000;
+  // a report: letters of REPORT px typed in at TYPE per second, cut at a word if too long,
+  // with "…" when the sentence goes on
+  const REPORT = 70;
+  const TYPE = 28;
+  const fits = (s) => Math.floor((w * 0.9) / (s * 0.615)) * (Math.floor((h * 0.9) / (s * 0.8)) - 1) * 0.88;
+  const cut = (text, n) => {
+    const t = text.replace(/^…\s*/, "").replace(/\s*…$/, "");
+    if (t.length < n && !text.endsWith("…")) return t;
+    const end = t.length < n ? t.length : t.lastIndexOf(" ", n - 1);
+    return t.slice(0, end).replace(/[,;:]+$/, "") + "…";
+  };
 
   /** @type {any} */
   let shown = $state.raw(null);
-  /** @type {{date: string, title: string}[]} */
+  /** @type {{date: string, place: string, text: string}[]} */
   let queue = [];
   let at = 0;
   let hold = 20000;
+  let typed = $state(0);
+  /** @type {ReturnType<typeof setInterval> | undefined} */
+  let typing;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
 
   function show(next, ms) {
     busy = !!next?.drawing;
     shown = next && { ...next, key: Math.random() };
+    clearInterval(typing);
+    typed = 0;
+    if (next?.report) typing = setInterval(() => (typed < next.text.length ? typed++ : clearInterval(typing)), 1000 / TYPE);
     if (next) timer = setTimeout(advance, ms);
   }
 
@@ -30,8 +46,11 @@
     clearTimeout(timer);
     const report = queue.shift();
     if (report) {
-      const title = report.title.length > fits ? report.title.slice(0, report.title.lastIndexOf(" ", fits - 1)) + "…" : report.title;
-      return show({ date: report.date, text: title }, lineMs());
+      const text = cut(report.text, Math.floor(fits(REPORT)));
+      return show(
+        { report: true, date: [report.date, report.place].filter(Boolean).join("  "), text },
+        Math.max(lineMs(), (text.length / TYPE) * 1000 + 5000),
+      );
     }
     for (let tries = 0; tries < lines.length; tries++) {
       const line = lines[at++ % lines.length];
@@ -58,7 +77,10 @@
 
   onMount(() => {
     advance();
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(typing);
+    };
   });
 </script>
 
@@ -74,15 +96,20 @@
             growthMode="fungal"
             growthModeFixed={true}
             size={{ w, h }}
-            {density}
+            density={Math.min(density, 1)}
+            limit={settings.reports || 300}
             onGrown={grown}
           />
         </div>
+      {:else if shown.report}
+        <div class="words report" style="font-size: {REPORT}px;">
+          <p>
+            {#if shown.date}<span class="when">{shown.date}</span><br />{/if}{shown.text.slice(0, typed)}<span class="rest">{shown.text.slice(typed)}</span>
+          </p>
+        </div>
       {:else}
         <div class="words" style="font-size: {SIZE}px;">
-          <p>
-            {#if shown.date}{shown.date}<br />{/if}{shown.text}
-          </p>
+          <p>{shown.text}</p>
         </div>
       {/if}
     {/key}
@@ -124,7 +151,23 @@
   .words p {
     margin: 0;
     font-size: 1em;
-    line-height: 1.08;
+    line-height: 0.85;
     text-transform: uppercase;
+  }
+  .report {
+    padding: 0 5%;
+  }
+  .report p {
+    text-align: left;
+    line-height: 0.8;
+  }
+  .when {
+    display: inline-block;
+    margin-bottom: 0.4em;
+    font-size: 0.45em;
+    white-space: pre;
+  }
+  .rest {
+    visibility: hidden;
   }
 </style>

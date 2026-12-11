@@ -63,6 +63,8 @@
   });
   function pick(word) {
     value = word;
+    // the field itself too, or blurring sends what was typed as a change
+    if (inputEl) inputEl.value = word;
     open = false;
     apply(word);
     inputEl?.blur();

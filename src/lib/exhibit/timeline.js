@@ -20,7 +20,9 @@ const STREAM_GAP = param("streamGap", 2);
 const WAVE = param("wave", 5);
 const WAVE_LENGTH = param("waveLength", 80);
 const SLOPE = param("slope", 0.25);
-export const FADE = 0.25;
+// the other reports: while one is read, and when the controller searches or filters
+export const FADE = 0.6;
+export const FADE_CHOSEN = 0.3;
 
 const categories = CATEGORIES.map((c) => ({ ...c, on: c.type === "canonical" }));
 const style = { charRatio: CHAR_RATIO, band: { height: LINE_RATIO, ascent: ASCENT, descent: DESCENT } };
@@ -66,12 +68,7 @@ async function buildTimeline(list, translatedMap, lang) {
     oneEach: true,
   });
   const order = stackOrder(categories, counts, params.stackMode);
-  const shades = Object.fromEntries(
-    Object.entries(streamShades(order)).map(([id, sh], i, all) => {
-      const v = Math.round(0x16 + (0x2a - 0x16) * (all.length > 1 ? i / (all.length - 1) : 0));
-      return [id, { ...sh, band: `rgb(${v}, ${v}, ${v})` }];
-    }),
-  );
+  const shades = streamShades(order);
   const make = (snip) => streamChart(items, categories, params, { paper: sheet, shades, order, translatedMap, snip });
   const tooTall = (c) => !!c && c.H + sheet.FS * 5 > sheet.maxH + 1;
   let hi = Math.max(1, MAX_SNIP),
@@ -88,12 +85,10 @@ async function buildTimeline(list, translatedMap, lang) {
   if (!chart) return null;
   const look = {
     ...THEMES.dark,
-    ink: "#f2f2f2",
-    litInk: "#000",
     years: yearsOf(chart, sheet),
     yearSize: sheet.FS * 3,
   };
-  return { chart, items, sheet, look, fullH: chart.H + sheet.FS * 4.5 };
+  return { chart, items, sheet, look, order, fullH: chart.H + sheet.FS * 4.5 };
 }
 
 /**
@@ -145,21 +140,9 @@ function searchTerms(text, translations) {
   return [...new Set(terms)].sort((a, b) => b.length - a.length);
 }
 
-function titleLead(title, max) {
-  let t = String(title || "").replace(/^[„“"']+|[„“"'.:]+$/g, "").trim();
-  if (!t) return "";
-  if (t.length + 2 > max) t = t.split(/\s+[–—-]\s+/)[0].trim();
-  if (t.length + 2 > max) {
-    const cut = t.lastIndexOf(" ", max - 3);
-    if (cut < max / 3) return "";
-    t = t.slice(0, cut).replace(/[,;:–—-]+$/, "") + "…";
-  }
-  return t + ": ";
-}
-
 /**
  * Rewrites the snippets of found reports, at the same length, to show the
- * searched words (bold), led by the report's title. No search: as they were.
+ * searched words (bold) and still the incident. No search: as they were.
  */
 export function showSearch(renderer, search, found, lang, translations) {
   const terms = searchTerms(search, translations);
@@ -182,24 +165,21 @@ export function showSearch(renderer, search, found, lang, translations) {
     const k = nth.get(url) ?? 0;
     nth.set(url, k + 1);
     const m = hits[k % hits.length];
+    // a short piece around the word, then the incident as it was
     const L = own.length;
-    const lead = titleLead(tr(String(raw.Title || "").replace(/\s+/g, " ").trim()), Math.floor(L / 2));
-    const room = L - lead.length;
-    let a = Math.max(0, Math.min(Math.round(m.index + m[0].length / 2 - room / 2), full.length - room));
-    if (a > 0) {
-      const sp = full.indexOf(" ", a);
-      if (sp >= 0 && sp < m.index) a = sp + 1;
-    }
+    const room = Math.min(60, Math.round(L * 0.4));
+    let a = Math.max(0, Math.round(m.index + m[0].length / 2 - room / 2));
+    let z = Math.min(full.length, a + room);
+    const sa = full.indexOf(" ", a);
+    if (a > 0 && sa >= 0 && sa < m.index) a = sa + 1;
+    const sz = full.lastIndexOf(" ", z);
+    if (z < full.length && sz > m.index + m[0].length) z = sz;
     const head = a > 0 ? "…" : "";
-    let z = Math.min(full.length, a + room - head.length);
-    if (z < full.length) {
-      z = a + room - head.length - 1;
-      const sp = full.lastIndexOf(" ", z);
-      if (sp > m.index + m[0].length) z = sp;
-    }
-    const tail = z < full.length ? "…" : "";
-    const text = (lead + head + full.slice(a, z).trimEnd() + tail).slice(0, L).padEnd(L, " ");
-    const at = lead.length + head.length + m.index - a;
-    return { text, marks: [[at, at + m[0].length]] };
+    const piece = head + full.slice(a, z).trim() + (z < full.length ? "…" : "");
+    const rest = own.trim().replace(/^…\s*/, "");
+    let text = piece + " " + rest;
+    if (text.length > L) text = text.slice(0, L - 1).trimEnd() + "…";
+    const at = head.length + m.index - a;
+    return { text: text.padEnd(L, " "), marks: [[at, at + m[0].length]], aside: [0, piece.length] };
   });
 }

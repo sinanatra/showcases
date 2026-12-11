@@ -1,7 +1,7 @@
 // static/exhibit/screensaver.md, read again each time the screensaver starts.
 import { base } from "$app/paths";
 
-const DEFAULTS = { idle: 180, seconds: 8, duration: 120, size: 110, drawing: 20, latest: 5 };
+const DEFAULTS = { idle: 180, seconds: 8, duration: 120, size: 110, drawing: 20, latest: 5, reports: 300 };
 
 /** @returns {{ settings: Record<string, number>, lines: Record<string, string[]> }} */
 function parseScreensaver(md) {

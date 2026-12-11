@@ -1,8 +1,5 @@
 <script>
   // The projection: a close-up of the timeline, under the controller's lens.
-  // Left alone, the lens tours the chosen reports along one smooth path.
-  // Settings in the address: w, h, textPx, mini, speed, glide, read, pick,
-  // ahead, explore (and reloadAt); the screensaver: static/exhibit/screensaver.md
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { afterNavigate } from "$app/navigation";
@@ -10,14 +7,15 @@
   import { lang } from "$lib/i18n";
   import { initialState, param } from "$lib/exhibit/state";
   import { startProjection, fitStage } from "$lib/exhibit/projection";
-  import { loadExhibitData, headline } from "$lib/exhibit/data";
-  import { timelines, choice, choiceTest, showSearch, FADE } from "$lib/exhibit/timeline";
+  import { loadExhibitData, shortDate } from "$lib/exhibit/data";
+  import { timelines, choice, choiceTest, showSearch, FADE, FADE_CHOSEN } from "$lib/exhibit/timeline";
   import { loadScreensaver } from "$lib/exhibit/screensaver";
   import Screensaver from "$lib/exhibit/Screensaver.svelte";
+  import { translateText } from "$lib/utils/reportTranslations";
 
   const W = param("w", 1920);
   const H = param("h", 768);
-  const TEXT_PX = param("textPx", 18);
+  const TEXT_PX = param("textPx", 12);
   const MINI_W = param("mini", 300);
   const SPEED = param("speed", 7);
   const GLIDE = param("glide", 300);
@@ -25,6 +23,7 @@
   const PICK = param("pick", 10);
   const AHEAD = param("ahead", 12);
   const EXPLORE_MS = param("explore", 25) * 1000;
+  const CYCLE = param("cycle", 1) > 0;
 
   recentLimit.set(Infinity);
 
@@ -50,6 +49,7 @@
   const closeK = () => TEXT_PX / (built?.sheet.FS || 25);
   let cam = { x: 0, y: 0 };
   let aim = { x: 0, y: 0 };
+  let mid = { x: 0, y: 0 };
   /** @type {{ pts: {x: number, y: number, v: number, url: string}[], cum: number[], s: number, out?: {x: number, y: number} } | null} */
   let route = null;
   let mode = "tour";
@@ -63,16 +63,25 @@
 
   let chosen = { sig: null, search: "", keyword: "", urls: new Set(), filtered: null };
   let tourSig = null;
+  let cycleAt = -1;
+
+  function nextCategory() {
+    if (!CYCLE || chosen.filtered || chosen.keyword) return null;
+    const cats = built.order.filter((id) => built.items.some((it) => it.catIds?.includes(id)));
+    if (!cats.length) return null;
+    cycleAt = (cycleAt + 1) % cats.length;
+    return cats[cycleAt];
+  }
 
   // a report's longest line, for the chosen category if any; read along its snippet only
   let tracks = new Map();
-  function trackOf(url) {
-    if (!tracks.has(url)) {
-      const { keyword } = chosen;
+  function trackOf(url, keyword = chosen.keyword) {
+    const id = `${keyword}|${url}`;
+    if (!tracks.has(id)) {
       let list = built.renderer.textsOf((r) => r.raw?.URL === url && (!keyword || r.catIds?.includes(keyword)));
       if (!list.length) list = built.renderer.textsOf((r) => r.raw?.URL === url);
       const line = list.sort((a, b) => b.chars.length - a.chars.length)[0];
-      if (!line) return tracks.set(url, null).get(url);
+      if (!line) return tracks.set(id, null).get(id);
       let xs = (line.snip?.slots ?? []).map((sl) => sl.x),
         ys = (line.snip?.slots ?? []).map((sl) => sl.y);
       if (xs.length < 2) {
@@ -82,9 +91,9 @@
           if (!xs.length || x > xs[xs.length - 1]) (xs.push(x), ys.push(line.ys[i]));
         });
       }
-      tracks.set(url, { line, report: line.report, xs, ys });
+      tracks.set(id, { line, report: line.report, xs, ys });
     }
-    return tracks.get(url);
+    return tracks.get(id);
   }
 
   function readSpeed(track) {
@@ -103,12 +112,13 @@
   }
 
   // PICK reports, each the next at random among the AHEAD nearest ahead, joined
-  // by Hermite curves along the lines' directions, so the lens never turns back
-  function routeFrom(from, v0, out = { x: 1, y: 0 }) {
-    const urls = [...new Set(built.items.map((it) => it.raw?.URL).filter(Boolean))];
-    const some = urls.filter((u) => chosen.urls.has(u));
+  // by Hermite curves along the lines' directions, so the lens never turns back;
+  // in category `cat`, fewer when it runs out ahead
+  function routeFrom(from, v0, out = { x: 1, y: 0 }, cat = null, wrap = true) {
+    const urls = [...new Set(built.items.filter((it) => !cat || it.catIds?.includes(cat)).map((it) => it.raw?.URL).filter(Boolean))];
+    const some = cat ? urls : urls.filter((u) => chosen.urls.has(u));
     const all = (some.length ? some : urls)
-      .map((url) => ({ url, track: trackOf(url) }))
+      .map((url) => ({ url, track: trackOf(url, cat ?? chosen.keyword) }))
       .filter((r) => r.track && r.track.xs.length > 1)
       .map((r) => ({ ...r, x0: r.track.xs[0] }))
       .sort((a, b) => a.x0 - b.x0);
@@ -120,6 +130,7 @@
       v = Math.max(v0, readSpeed(all[0].track));
     for (let count = 0; count < PICK; count++) {
       let ahead = all.filter((r) => r.x0 > at.x + gap);
+      if (!ahead.length && cat && (count || !wrap)) break;
       if (!ahead.length) ahead = all;
       const next = ahead[Math.floor(Math.random() * Math.min(AHEAD, ahead.length))];
       const { xs, ys } = next.track;
@@ -151,17 +162,27 @@
       const peak = Math.max(0, len / T - (v + vr) / 2) / 0.637;
       curve.forEach((p, i) => {
         const f = along[i] / (len || 1);
-        pts.push({ ...p, v: v + (vr - v) * f + peak * Math.sin(Math.PI * f), url: next.url });
+        pts.push({ ...p, v: v + (vr - v) * f + peak * Math.sin(Math.PI * f), url: next.url, cat });
       });
       const n = Math.min(xs.length, Math.max(4, Math.round((READ_MS / 1000) * SPEED)));
-      for (let i = 1; i < n; i++) pts.push({ x: xs[i], y: ys[i], v: vr, url: next.url });
+      for (let i = 1; i < n; i++) pts.push({ x: xs[i], y: ys[i], v: vr, url: next.url, cat });
       at = { x: xs[n - 1], y: ys[n - 1] };
       out = dirOf(xs.slice(0, n), ys.slice(0, n), true);
       v = vr;
     }
+    if (!pts.length) return null;
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
     return { pts, cum, s: 0, out };
+  }
+  // the next category with reports still ahead; past the last of all, from the start
+  function nextRoute(from, v0, out) {
+    let tries = built.order.length;
+    for (let cat = nextCategory(); cat && tries--; cat = nextCategory()) {
+      const r = routeFrom(from, v0, out, cat, false);
+      if (r) return r;
+    }
+    return routeFrom(from, v0, out, nextCategory());
   }
   function routeAt(r, s) {
     let lo = 0,
@@ -174,12 +195,13 @@
     const a = r.pts[lo],
       b = r.pts[hi];
     const f = r.cum[hi] > r.cum[lo] ? Math.max(0, Math.min(1, (s - r.cum[lo]) / (r.cum[hi] - r.cum[lo]))) : 0;
-    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, v: a.v + (b.v - a.v) * f, url: f < 0.5 ? a.url : b.url };
+    const near = f < 0.5 ? a : b;
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, v: a.v + (b.v - a.v) * f, url: near.url, cat: near.cat };
   }
   function startTour() {
     route = null;
     if (!built || mode !== "tour") return;
-    route = routeFrom({ x: cam.x - (W * 0.2) / closeK(), y: cam.y }, 0);
+    route = nextRoute({ x: cam.x - (W * 0.2) / closeK(), y: cam.y }, 0);
     if (!route) light(null);
   }
 
@@ -188,12 +210,12 @@
     lit = next;
     const { filtered, keyword } = chosen;
     const one = next?.kind === "report" && !filtered && !keyword;
-    const key = one ? next.key : "choice";
+    const key = one ? `${next.cat}|${next.key}` : "choice";
     if (key === litKey) return;
     litKey = key;
-    const track = one ? trackOf(next.key) : null;
+    const track = one ? trackOf(next.key, next.cat ?? chosen.keyword) : null;
     const test = one ? (track ? (r) => r === track.report : null) : choiceTest(filtered, keyword);
-    built.renderer.light(test, undefined, FADE, { whole: !one, names: !one && (filtered || keyword) ? 0.5 : false });
+    built.renderer.light(test, undefined, one ? FADE : FADE_CHOSEN, { whole: !one, names: !one && (filtered || keyword) ? 0.5 : false });
     dirty = true;
     if (!one) miniDirty = true;
   }
@@ -202,31 +224,33 @@
     camFrame = requestAnimationFrame(tickCamera);
     const dt = Math.min(1000, now - (lastTick || now));
     lastTick = now;
-    if (!built || !closeEl) return;
+    // the wall rests under the screensaver
+    if (!built || !closeEl || saver) return;
     const k = closeK();
     if (mode === "tour" && route) {
       const here = routeAt(route, route.s);
       route.s += Math.max(here.v, route.pts[0].v * 0.8) * (Math.min(100, dt) / 1000);
       if (route.s >= route.cum[route.cum.length - 1]) {
         const end = route.pts[route.pts.length - 1];
-        route = routeFrom(end, end.v, route.out) ?? { ...route, s: route.cum[route.cum.length - 1] };
+        route = nextRoute(end, end.v, route.out) ?? { ...route, s: route.cum[route.cum.length - 1] };
       }
       const p = routeAt(route, route.s);
-      if (p.url && lit?.key !== p.url) light({ kind: "report", key: p.url });
+      if (p.url && (lit?.key !== p.url || lit?.cat !== p.cat)) light({ kind: "report", key: p.url, cat: p.cat });
       aim = { x: p.x + (W * 0.2) / k, y: p.y };
     }
     const hw = W / 2 / k,
       hh = H / 2 / k;
     const ax = built.chart.W > hw * 2 ? Math.max(hw, Math.min(built.chart.W - hw, aim.x)) : built.chart.W / 2;
     const ay = built.fullH > hh * 2 ? Math.max(hh, Math.min(built.fullH - hh, aim.y)) : built.fullH / 2;
-    const dx = ax - cam.x,
-      dy = ay - cam.y;
-    const moving = Math.abs(dx) + Math.abs(dy) > 0.02;
-    if (moving) {
-      const ease = 1 - Math.pow(1 - (mode === "explore" ? 0.18 : 0.1), dt / 16.7);
-      cam = { x: cam.x + dx * ease, y: cam.y + dy * ease };
-    }
-    if (moving || dirty) {
+    // two easing stages: no jumps in speed either, so turns and speed changes glide
+    const ease = 1 - Math.pow(1 - (mode === "explore" ? 0.2 : 0.06), dt / 16.7);
+    mid = { x: mid.x + (ax - mid.x) * ease, y: mid.y + (ay - mid.y) * ease };
+    const dx = mid.x - cam.x,
+      dy = mid.y - cam.y;
+    const moving = Math.abs(dx) + Math.abs(dy) > 0.02 || Math.abs(ax - mid.x) + Math.abs(ay - mid.y) > 0.02;
+    if (moving) cam = { x: cam.x + dx * ease, y: cam.y + dy * ease };
+    built.renderer.reveal([cam.x - hw, cam.y - hh, cam.x + hw, cam.y + hh]);
+    if (moving || dirty || built.renderer.growing() || built.renderer.pending()) {
       dirty = false;
       built.renderer.paintInto(closeEl, { x: W / 2 - cam.x * k, y: H / 2 - cam.y * k, k });
     }
@@ -252,7 +276,7 @@
       miniEl.width = Math.round(MINI_W * dpr);
       miniEl.height = Math.round(h * dpr);
       const ctx = miniEl.getContext("2d");
-      ctx.fillStyle = "#000";
+      ctx.fillStyle = built.look.background;
       ctx.fillRect(0, 0, miniEl.width, miniEl.height);
       ctx.imageSmoothingQuality = "high";
       ctx.drawImage(pic, 0, 0, (pic.width / pic.scale) * mk * dpr, (pic.height / pic.scale) * mk * dpr);
@@ -317,7 +341,7 @@
       cam = { x: track.line.xs[i], y: track.line.ys[i] };
     } else if (old) cam = { x: (cam.x / old.chart.W) * b.chart.W, y: (cam.y / old.fullH) * b.fullH };
     else cam = { x: 0, y: b.chart.H / 2 };
-    aim = cam;
+    aim = mid = cam;
     dirty = true;
     chosen = { ...chosen, sig: null };
     choose();
@@ -370,15 +394,35 @@
       lastActive = now;
     }
   }
-  const latest = (n) =>
-    get(filteredData)
+  // the newest reports on the wall: date, district, and the text from where the wall's quote begins
+  const latest = (n) => {
+    if (!built) return [];
+    const quoted = new Map();
+    for (const t of built.chart.texts) {
+      const r = t.item.report;
+      const run = r && t.line.runs.find((x) => x.style === "de" || x.style === "en");
+      if (run && r.raw?.URL && !quoted.has(r.raw.URL)) quoted.set(r.raw.URL, { text: run.text.trim(), place: r.district || "" });
+    }
+    const onward = (a, quote) => {
+      const raw = String(a.Text || "").replace(/\s+/g, " ").trim();
+      const full = built.lang === "en" ? translateText(raw, translations) : raw;
+      const at = full.indexOf(quote.replace(/^…\s*/, "").slice(0, 25));
+      if (at < 0) return quote;
+      const text = full.slice(at, at + 400);
+      return at + 400 < full.length ? text + "…" : text;
+    };
+    return get(filteredData)
+      .filter((a) => quoted.has(a.URL))
       .slice(0, n)
-      .map((a) => headline(a, built?.lang ?? "en", translations))
-      .filter(Boolean);
+      .map((a) => {
+        const q = quoted.get(a.URL);
+        return { date: shortDate(a), place: q.place, text: onward(a, q.text) };
+      });
+  };
 
   afterNavigate(() => {
     const url = new URL(location.href);
-    const used = { w: W, h: H, textPx: TEXT_PX, mini: MINI_W, speed: SPEED, glide: GLIDE, read: READ_MS / 1000, pick: PICK, ahead: AHEAD, explore: EXPLORE_MS / 1000 };
+    const used = { w: W, h: H, textPx: TEXT_PX, mini: MINI_W, speed: SPEED, glide: GLIDE, read: READ_MS / 1000, pick: PICK, ahead: AHEAD, explore: EXPLORE_MS / 1000, cycle: +CYCLE };
     for (const [k, v] of Object.entries(used)) if (!url.searchParams.has(k)) url.searchParams.set(k, String(v));
     if (url.href !== location.href) history.replaceState(history.state, "", url);
   });
@@ -441,12 +485,14 @@
 <div class="display">
   <div class="stage" style="width: {W}px; height: {H}px; transform: translate(-50%, -50%) scale({fit});">
     <canvas class="close" bind:this={closeEl}></canvas>
+    <!-- overview, hidden for now
     {#if MINI_W > 0}
       <div class="mini" style="width: {MINI_W}px; height: {miniH}px;">
         <canvas bind:this={miniEl} style="width: {MINI_W}px; height: {miniH}px;"></canvas>
         <div class="frame" bind:this={frameEl}></div>
       </div>
     {/if}
+    -->
     {#if saver}
       <Screensaver lines={saver.lines} settings={saver.settings} w={W} h={H} {density} {latest} bind:busy={saverBusy} />
     {/if}

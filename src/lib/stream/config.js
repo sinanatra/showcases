@@ -10,12 +10,12 @@ export const NOTE_SCALE = 14 / 18;
 export const LABEL_SCALE = 22 / 18;
 export const STACK_SCALE = 0.55;
 
-export const SHADE_DARKEST = "#8f8f8f";
-export const SHADE_LIGHTEST = "#ededed";
+export const SHADE_DARKEST = "#8c8c8c";
+export const SHADE_LIGHTEST = "#ffffff";
 export const LANG_DARKEN = 0.3;
 
 export const THEMES = {
-  dark: { background: "#000000", ink: "#ffffff" },
+  dark: { background: "#000000", ink: "#ffffff", reportInk: "#000000" },
 };
 
 export const DEFAULTS = {

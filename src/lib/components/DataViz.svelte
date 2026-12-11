@@ -35,6 +35,7 @@
     redraw = 0,
     size = null,
     density = null,
+    limit = Infinity,
     onGrown = () => {}
   } = $props();
 
@@ -87,9 +88,9 @@
   let vizData = $state([]);
 
   $effect(() => {
-    vizData = (customUrls.length > 0
+    vizData = ((customUrls.length > 0
       ? applyFilters(baseCustom, $filters)
-      : filteredDataValue) || [];
+      : filteredDataValue) || []).slice(0, limit);
   });
 
   let lastActivity = $state(Date.now());

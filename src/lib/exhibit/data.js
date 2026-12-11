@@ -15,16 +15,8 @@ export async function loadExhibitData() {
   }
 }
 
-/** A report's date and title, in `lang`. */
-export function headline(a, lang, translations) {
-  const title = (a?.Title || "").trim();
-  if (!title) return null;
-  const date = parseDateLoose(a.ExtractedDate || a.Date);
-  return {
-    title: lang === "en" ? translations?.[title] || title : title,
-    date:
-      date && !isNaN(+date)
-        ? new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "de-DE", { day: "numeric", month: "long", year: "numeric" }).format(date)
-        : "",
-  };
+/** A report's date, short: 03.12.26. */
+export function shortDate(a) {
+  const date = parseDateLoose(a?.ExtractedDate || a?.Date);
+  return date && !isNaN(+date) ? new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" }).format(date) : "";
 }
