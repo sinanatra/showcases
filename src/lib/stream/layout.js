@@ -1,4 +1,5 @@
-/** @param {Array<{ id: string, items: Array<{ x: number, len: number, h: number, lines: any[], joint?: any }> }>} bands @param {{ W: number, lineH: number, grid: number, sigma: number, room: number, slack: number, bandGap: number, slope: number, order: string[], fill: boolean, charRatio: number, textFs: number, wave?: (x: number, y: number) => number }} o */
+import * as d3 from "d3";
+
 export function layoutStreams(bands, o) {
   const W = o.W;
   const n = Math.ceil(W / o.grid) + 1;
@@ -145,11 +146,8 @@ export function layoutStreams(bands, o) {
     delete t.l;
   }
 
-  const textArea = texts.reduce((a, t) => a + t.line.len, 0) * o.lineH;
-  const overflow = ordered.reduce(
-    (a, b) => a + b.placed.filter((p) => p.late).length,
-    0,
-  );
+  const textArea = d3.sum(texts, (t) => t.line.len) * o.lineH;
+  const overflow = d3.sum(ordered, (b) => b.placed.filter((p) => p.late).length);
   return { W, H, lines, texts, fill: textArea / (W * H), overflow };
 }
 

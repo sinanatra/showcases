@@ -19,6 +19,6 @@
 
 <style>
   :global(body) {
-    background: #000;
+    background: var(--black);
   }
 </style>

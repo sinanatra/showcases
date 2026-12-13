@@ -20,7 +20,6 @@ const STREAM_GAP = param("streamGap", 2);
 const WAVE = param("wave", 5);
 const WAVE_LENGTH = param("waveLength", 80);
 const SLOPE = param("slope", 0.25);
-// the other reports: while one is read, and when the controller searches or filters
 export const FADE = 0.6;
 export const FADE_CHOSEN = 0.3;
 
@@ -43,7 +42,6 @@ function yearsOf(chart, sheet) {
   return out;
 }
 
-/** The timeline in one language, with the longest snippets that keep its width to height. */
 async function buildTimeline(list, translatedMap, lang) {
   const params = {
     ...DEFAULTS,
@@ -91,10 +89,6 @@ async function buildTimeline(list, translatedMap, lang) {
   return { chart, items, sheet, look, order, fullH: chart.H + sheet.FS * 4.5 };
 }
 
-/**
- * One timeline per language, built once, each with its own renderer on `canvas()`.
- * `of(l)` resolves to it; the other language is built a little later.
- */
 export function timelines(canvas, translations) {
   const cache = {};
   const of = (l) =>
@@ -110,7 +104,6 @@ export function timelines(canvas, translations) {
   };
 }
 
-/** What the controller chose, read from the stores, for timeline `built`. */
 export function choice(built) {
   const list = get(filteredData).filter((a) => a.URL);
   const f = get(filters);
@@ -122,7 +115,6 @@ export function choice(built) {
   return { sig: `${search}|${keyword}|${[...urls].join("|")}`, search, keyword, urls, filtered };
 }
 
-/** Test for renderer.light: the reports in `filtered` (null: all), drawn for `keyword`. */
 export function choiceTest(filtered, keyword) {
   if (!filtered && !keyword) return null;
   return (r) => (!filtered || filtered.has(r.raw?.URL)) && (!keyword || !!r.catIds?.includes(keyword));
@@ -140,10 +132,6 @@ function searchTerms(text, translations) {
   return [...new Set(terms)].sort((a, b) => b.length - a.length);
 }
 
-/**
- * Rewrites the snippets of found reports, at the same length, to show the
- * searched words (bold) and still the incident. No search: as they were.
- */
 export function showSearch(renderer, search, found, lang, translations) {
   const terms = searchTerms(search, translations);
   if (!terms.length) return renderer.rewrite(() => null);
@@ -165,7 +153,6 @@ export function showSearch(renderer, search, found, lang, translations) {
     const k = nth.get(url) ?? 0;
     nth.set(url, k + 1);
     const m = hits[k % hits.length];
-    // a short piece around the word, then the incident as it was
     const L = own.length;
     const room = Math.min(60, Math.round(L * 0.4));
     let a = Math.max(0, Math.round(m.index + m[0].length / 2 - room / 2));

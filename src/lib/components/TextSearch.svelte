@@ -169,9 +169,9 @@
     box-sizing: border-box;
     width: 100%;
     font: inherit;
-    background: #000;
-    color: #fff;
-    border: 1px solid #fff;
+    background: var(--black);
+    color: var(--white);
+    border: 1px solid var(--white);
     border-radius: 0;
     padding: 2px 2.2em 2px 4px;
     outline: none;
@@ -179,7 +179,7 @@
     appearance: none;
   }
   input::placeholder {
-    color: rgba(255, 255, 255, 0.45);
+    color: var(--grey);
   }
   .clear {
     position: absolute;
@@ -188,9 +188,9 @@
     bottom: 0;
     width: 2em;
     border: none;
-    border-left: 1px solid #fff;
+    border-left: 1px solid var(--white);
     background: transparent;
-    color: #fff;
+    color: var(--white);
     font: inherit;
     font-size: 1.35em;
     line-height: 1;
@@ -206,8 +206,8 @@
     margin: -1px 0 0;
     padding: 0;
     list-style: none;
-    background: #000;
-    border: 1px solid #fff;
+    background: var(--black);
+    border: 1px solid var(--white);
     max-height: 18em;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -224,11 +224,11 @@
     gap: 1em;
     padding: 0.35em 4px;
     cursor: pointer;
-    color: #fff;
+    color: var(--white);
   }
   .suggestions li.active {
-    background: #fff;
-    color: #000;
+    background: var(--white);
+    color: var(--black);
   }
   .word {
     min-width: 0;

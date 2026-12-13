@@ -73,7 +73,7 @@
   }
   .query,
   .query :global(*) {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
   }
   select,
   .query :global(input) {
@@ -84,16 +84,16 @@
     padding: 5px 10px;
     font-size: 16px;
     line-height: 1.25;
-    background-color: var(--query-bg, #fff);
-    color: var(--query-fg, #000);
-    border: 1px solid var(--query-fg, #000);
+    background-color: var(--query-bg, var(--white));
+    color: var(--query-fg, var(--black));
+    border: 1px solid var(--query-fg, var(--black));
     border-radius: 0;
     outline: none;
     appearance: none;
   }
   select.chosen {
-    background-color: var(--query-fg, #000);
-    color: var(--query-bg, #fff);
+    background-color: var(--query-fg, var(--black));
+    color: var(--query-bg, var(--white));
   }
 
   select {

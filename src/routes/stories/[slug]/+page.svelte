@@ -6,7 +6,7 @@
 
   let { data } = $props();
 
-  let markdownComponent = $state(null);
+  let Markdown = $state(null);
 
   let slug = $derived($page.params.slug);
   let datum = $derived(data?.posts?.find((d) => d.path?.includes(slug)) ?? null);
@@ -14,10 +14,10 @@
   $effect(() => {
     if (datum) {
       import(`../../texts/${slug}.md`).then((module) => {
-        markdownComponent = module.default;
+        Markdown = module.default;
       }).catch((err) => {
         console.warn(`Could not load markdown component for ${slug}:`, err);
-        markdownComponent = null;
+        Markdown = null;
       });
     }
   });
@@ -57,8 +57,8 @@
         </p>
       </div>
     {/if}
-    {#if markdownComponent}
-      <svelte:component this={markdownComponent} />
+    {#if Markdown}
+      <Markdown />
     {/if}
 
     <RelatedArticles posts={data?.posts ?? []} currentSlug={slug} />
@@ -80,8 +80,8 @@
     margin: 0 auto;
     max-width: 650px;
     padding: 10px;
-    color: #fff;
-    font-family: Arial, Helvetica, sans-serif;
+    color: var(--white);
+    font-family: var(--font-sans);
     text-rendering: geometricPrecision;
     background-color: black;
     font-size: 1rem;
@@ -107,7 +107,7 @@
   }
 
   :global(.story a) {
-    color: var(--color-1);
+    color: var(--accent);
   }
 
   :global(.story blockquote) {
@@ -117,7 +117,7 @@
   .caption {
     display: flex;
     justify-content: flex-end;
-    color: #aaa;
+    color: var(--grey);
     font-size: 0.8rem;
     line-height: 0.8rem;
     text-align: right;

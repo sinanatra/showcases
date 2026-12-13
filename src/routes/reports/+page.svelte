@@ -114,8 +114,8 @@
 
 <style>
   :global(html body) {
-    background: gainsboro;
-    font-family: Arial, Helvetica, sans-serif;
+    background: var(--grey-light);
+    font-family: var(--font-sans);
   }
 
   .intro {
@@ -128,7 +128,7 @@
     padding: 60px 40px 40px;
     display: flex;
     flex-direction: column;
-    color: #000;
+    color: var(--black);
     text-align: center;
   }
   .intro p {
@@ -148,17 +148,17 @@
   .langs button,
   .toggle {
     padding: 5px;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     font-size: 16px;
-    background: #fff;
-    color: #000;
-    border: 1px solid #ccc;
+    background: var(--white);
+    color: var(--black);
+    border: 1px solid var(--grey-light);
     border-radius: 0;
   }
   .langs .active,
   .toggle.active {
-    background: #000;
-    color: #fff;
+    background: var(--black);
+    color: var(--white);
   }
 
   .filters {
@@ -169,12 +169,12 @@
     z-index: 1;
     box-sizing: border-box;
     padding: 64px 16px 16px;
-    background: linear-gradient(to top, #fff calc(100% - 64px), transparent);
+    background: linear-gradient(to top, var(--white) calc(100% - 64px), transparent);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    color: #000;
+    color: var(--black);
     pointer-events: none;
     transition: opacity 0.2s;
   }
@@ -189,7 +189,7 @@
   }
   .toggle {
     display: none;
-    border-color: #000;
+    border-color: var(--black);
   }
 
   @media (max-width: 900px) {
@@ -217,7 +217,7 @@
     .filters.open {
       align-items: stretch;
       padding-top: 40px;
-      background: linear-gradient(to top, #fff calc(100% - 40px), transparent);
+      background: linear-gradient(to top, var(--white) calc(100% - 40px), transparent);
     }
     .toggle {
       display: block;

@@ -1,5 +1,4 @@
 <script>
-  // The projection: a close-up of the timeline, under the controller's lens.
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { afterNavigate } from "$app/navigation";
@@ -16,7 +15,6 @@
   const W = param("w", 1920);
   const H = param("h", 768);
   const TEXT_PX = param("textPx", 12);
-  const MINI_W = param("mini", 300);
   const SPEED = param("speed", 7);
   const GLIDE = param("glide", 300);
   const READ_MS = param("read", 90) * 1000;
@@ -33,24 +31,17 @@
   let current = $state.raw(initialState());
   let translations = {};
   let closeEl = $state();
-  let miniEl = $state();
-  let frameEl = $state();
-  let miniH = $state(0);
-  let miniDirty = true;
   let dirty = true;
 
   let layouts = null;
-  /** @type {any} */
   let built = null;
   let switching = null;
-  /** @type {any} */
   let projection = null;
 
   const closeK = () => TEXT_PX / (built?.sheet.FS || 25);
   let cam = { x: 0, y: 0 };
   let aim = { x: 0, y: 0 };
   let mid = { x: 0, y: 0 };
-  /** @type {{ pts: {x: number, y: number, v: number, url: string}[], cum: number[], s: number, out?: {x: number, y: number} } | null} */
   let route = null;
   let mode = "tour";
   let lit = null;
@@ -73,7 +64,6 @@
     return cats[cycleAt];
   }
 
-  // a report's longest line, for the chosen category if any; read along its snippet only
   let tracks = new Map();
   function trackOf(url, keyword = chosen.keyword) {
     const id = `${keyword}|${url}`;
@@ -111,9 +101,6 @@
     return { x: dx / l, y: dy / l };
   }
 
-  // PICK reports, each the next at random among the AHEAD nearest ahead, joined
-  // by Hermite curves along the lines' directions, so the lens never turns back;
-  // in category `cat`, fewer when it runs out ahead
   function routeFrom(from, v0, out = { x: 1, y: 0 }, cat = null, wrap = true) {
     const urls = [...new Set(built.items.filter((it) => !cat || it.catIds?.includes(cat)).map((it) => it.raw?.URL).filter(Boolean))];
     const some = cat ? urls : urls.filter((u) => chosen.urls.has(u));
@@ -175,7 +162,6 @@
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
     return { pts, cum, s: 0, out };
   }
-  // the next category with reports still ahead; past the last of all, from the start
   function nextRoute(from, v0, out) {
     let tries = built.order.length;
     for (let cat = nextCategory(); cat && tries--; cat = nextCategory()) {
@@ -205,7 +191,6 @@
     if (!route) light(null);
   }
 
-  // with a choice on the controller, all of it lit; without, the report being read
   function light(next) {
     lit = next;
     const { filtered, keyword } = chosen;
@@ -217,14 +202,12 @@
     const test = one ? (track ? (r) => r === track.report : null) : choiceTest(filtered, keyword);
     built.renderer.light(test, undefined, one ? FADE : FADE_CHOSEN, { whole: !one, names: !one && (filtered || keyword) ? 0.5 : false });
     dirty = true;
-    if (!one) miniDirty = true;
   }
 
   function tickCamera(now) {
     camFrame = requestAnimationFrame(tickCamera);
     const dt = Math.min(1000, now - (lastTick || now));
     lastTick = now;
-    // the wall rests under the screensaver
     if (!built || !closeEl || saver) return;
     const k = closeK();
     if (mode === "tour" && route) {
@@ -254,38 +237,12 @@
       dirty = false;
       built.renderer.paintInto(closeEl, { x: W / 2 - cam.x * k, y: H / 2 - cam.y * k, k });
     }
-    if (MINI_W > 0 && miniEl && frameEl) drawMini(k);
     const key = `${Math.round(cam.x)},${Math.round(cam.y)},${Math.round(k * 1e4)},${lit?.key}`;
     if (now - lastSent > (key !== sentKey ? 80 : 1000)) {
       lastSent = now;
       sentKey = key;
       projection?.send("view", { x: cam.x, y: cam.y, w: W / k, h: H / k, lit, mode });
     }
-  }
-
-  function drawMini(k) {
-    const mk = MINI_W / built.chart.W;
-    const h = Math.round(built.fullH * mk);
-    const pic = built.renderer.picture();
-    if (miniH !== h) {
-      miniH = h;
-      miniDirty = true;
-    } else if (miniDirty && pic) {
-      miniDirty = false;
-      const dpr = window.devicePixelRatio || 1;
-      miniEl.width = Math.round(MINI_W * dpr);
-      miniEl.height = Math.round(h * dpr);
-      const ctx = miniEl.getContext("2d");
-      ctx.fillStyle = built.look.background;
-      ctx.fillRect(0, 0, miniEl.width, miniEl.height);
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(pic, 0, 0, (pic.width / pic.scale) * mk * dpr, (pic.height / pic.scale) * mk * dpr);
-    }
-    const fw = (W / k) * mk,
-      fh = (H / k) * mk;
-    frameEl.style.transform = `translate(${(cam.x * mk - fw / 2).toFixed(1)}px, ${(cam.y * mk - fh / 2).toFixed(1)}px)`;
-    frameEl.style.width = `${fw.toFixed(1)}px`;
-    frameEl.style.height = `${fh.toFixed(1)}px`;
   }
 
   function explore(x, y) {
@@ -323,7 +280,6 @@
     if (built && l !== built.lang) useLang(l);
   }
 
-  // the other language at the same place: the same report, as far along it
   async function useLang(l) {
     if (switching === l) return;
     switching = l;
@@ -334,7 +290,6 @@
     const old = built;
     built = b;
     tracks = new Map();
-    miniDirty = true;
     const track = at && trackOf(at.url);
     if (track) {
       const i = Math.round(at.f * (track.line.chars.length - 1));
@@ -364,10 +319,8 @@
     return null;
   }
 
-  /** @type {{ lines: string[], settings: Record<string, number> } | null} */
   let saver = $state.raw(null);
   let saverBusy = $state(false);
-  /** @type {Record<string, number>} */
   let saverConf = { idle: 180, duration: 120 };
   let lastActive = performance.now();
   let saverSince = 0;
@@ -394,7 +347,6 @@
       lastActive = now;
     }
   }
-  // the newest reports on the wall: date, district, and the text from where the wall's quote begins
   const latest = (n) => {
     if (!built) return [];
     const quoted = new Map();
@@ -422,7 +374,7 @@
 
   afterNavigate(() => {
     const url = new URL(location.href);
-    const used = { w: W, h: H, textPx: TEXT_PX, mini: MINI_W, speed: SPEED, glide: GLIDE, read: READ_MS / 1000, pick: PICK, ahead: AHEAD, explore: EXPLORE_MS / 1000, cycle: +CYCLE };
+    const used = { w: W, h: H, textPx: TEXT_PX, speed: SPEED, glide: GLIDE, read: READ_MS / 1000, pick: PICK, ahead: AHEAD, explore: EXPLORE_MS / 1000, cycle: +CYCLE };
     for (const [k, v] of Object.entries(used)) if (!url.searchParams.has(k)) url.searchParams.set(k, String(v));
     if (url.href !== location.href) history.replaceState(history.state, "", url);
   });
@@ -485,14 +437,6 @@
 <div class="display">
   <div class="stage" style="width: {W}px; height: {H}px; transform: translate(-50%, -50%) scale({fit});">
     <canvas class="close" bind:this={closeEl}></canvas>
-    <!-- overview, hidden for now
-    {#if MINI_W > 0}
-      <div class="mini" style="width: {MINI_W}px; height: {miniH}px;">
-        <canvas bind:this={miniEl} style="width: {MINI_W}px; height: {miniH}px;"></canvas>
-        <div class="frame" bind:this={frameEl}></div>
-      </div>
-    {/if}
-    -->
     {#if saver}
       <Screensaver lines={saver.lines} settings={saver.settings} w={W} h={H} {density} {latest} bind:busy={saverBusy} />
     {/if}
@@ -504,12 +448,12 @@
   :global(body) {
     overflow: hidden;
     cursor: none;
-    background: #000;
+    background: var(--black);
   }
   .display {
     position: fixed;
     inset: 0;
-    background: #000;
+    background: var(--black);
     overflow: hidden;
     cursor: none;
     user-select: none;
@@ -520,31 +464,9 @@
     left: 50%;
     top: 50%;
     overflow: hidden;
-    background: #000;
-    color: #fff;
+    background: var(--black);
+    color: var(--white);
     font-family: var(--font-mono);
-  }
-  .mini {
-    position: absolute;
-    right: 48px;
-    bottom: 48px;
-    background: #000;
-    outline: 12px solid #000;
-    box-shadow: 0 0 0 13px rgba(255, 255, 255, 0.3);
-    overflow: hidden;
-  }
-  .mini canvas {
-    display: block;
-
-    filter: brightness(1.9) contrast(1.15);
-  }
-  .mini .frame {
-    position: absolute;
-    left: 0;
-    top: 0;
-    border: 1.5px solid #fff;
-    box-sizing: border-box;
-    pointer-events: none;
   }
   .close {
     position: absolute;

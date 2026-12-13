@@ -1,4 +1,4 @@
-export const escapeRe = (/** @type {string} */ s) =>
+export const escapeRe = (s) =>
   s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function shorten(text, maxLen = 300) {

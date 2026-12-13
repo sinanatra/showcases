@@ -1,3 +1,4 @@
+import * as d3 from "d3";
 import { parseDateLoose } from "$lib/utils/parseDate";
 import { detectRegion } from "$lib/utils/detectRegion";
 import { normalizeDistrict } from "$lib/constants/districts";
@@ -27,9 +28,7 @@ import {
 } from "./config.js";
 
 const isBranch = (c) => c.type === "canonical";
-const pad2 = (n) => String(n).padStart(2, "0");
-const stamp = (d) =>
-  `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${pad2(d.getFullYear() % 100)}`;
+const stamp = d3.timeFormat("%d.%m.%y");
 
 export function typeScale(fs, namePt) {
   const lineH = fs * LINE_RATIO;
@@ -116,22 +115,11 @@ export function stackOrder(categories, counts, mode) {
   return ids;
 }
 
-const mixHex = (a, b, f) =>
-  "#" +
-  [1, 3, 5]
-    .map((i) =>
-      Math.round(
-        parseInt(a.slice(i, i + 2), 16) * (1 - f) +
-          parseInt(b.slice(i, i + 2), 16) * f,
-      )
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("");
+const mix = (a, b, f) => d3.interpolateRgb(a, b)(f);
 
 export function streamShades(order) {
   return Object.fromEntries(
-    order.map((id, i) => [id, { band: mixHex(SHADE_DARKEST, SHADE_LIGHTEST, order.length > 1 ? i / (order.length - 1) : 0) }]),
+    order.map((id, i) => [id, { band: mix(SHADE_DARKEST, SHADE_LIGHTEST, order.length > 1 ? i / (order.length - 1) : 0) }]),
   );
 }
 
@@ -272,7 +260,7 @@ export function makeBands(items, categories, o) {
           : {
               ...it,
               color: shade?.band ?? it.color,
-              colorEn: shade && mixHex(shade.band, "#000000", LANG_DARKEN),
+              colorEn: shade && mix(shade.band, "#000000", LANG_DARKEN),
             };
         out.push({ x, len: len + gap, h: lines.length, lines, report, joint });
       }

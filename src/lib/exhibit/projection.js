@@ -1,19 +1,6 @@
-// What every projection of the exhibition does, whatever it shows: follow the
-// controller, tell it what is shown, and keep running unattended for weeks.
 import { createLink } from "./link";
 import { isNewer, keepAwake, param } from "./state";
 
-/**
- * Starts a projection. Returns the function that stops it.
- *
- * @param {object} o
- * @param {() => any} o.current   the state shown now
- * @param {(state: any) => void} o.apply  shows a state
- * @param {() => Promise<any>} o.load     loads what is needed before showing anything
- * @param {() => void} [o.onReady]  once loaded and the first state applied
- * @param {(msg: any) => void} [o.onMessage]  any other message from a controller
- * @returns {(() => void) & { send: (type: string, data?: object) => void }}
- */
 export function startProjection({ current, apply, load, onReady, onMessage }) {
   const reloadAt = param("reloadAt", 4);
   let ready = false;
@@ -34,15 +21,12 @@ export function startProjection({ current, apply, load, onReady, onMessage }) {
     link.send("hello");
   });
 
-  // Heartbeat: what is shown. Lets a controller that was reloaded pick up
-  // where the projection is, instead of jumping back to the start.
+  // lets a reloaded controller pick up where the projection is
   const beat = setInterval(() => {
     if (ready) link.send("status", { state: current() });
   }, 1000);
 
-  // ── watchdogs ──
-  // The page froze: start again. The controller brings the choice back
-  // within seconds.
+  // the page froze: reload, the controller resends the choice within seconds
   let lastFrame = performance.now();
   let raf;
   const tickFrame = () => {
@@ -89,14 +73,9 @@ export function startProjection({ current, apply, load, onReady, onMessage }) {
     window.removeEventListener("dblclick", full);
     window.removeEventListener("keydown", onKey);
   };
-  // what the projection tells the controllers besides what is chosen
   return Object.assign(stop, { send: (type, data) => link.send(type, data) });
 }
 
-/**
- * Keeps a stage of w × h (the beamer's pixels) scaled to fit the window.
- * Calls onFit(fit, density) now and after each resize.
- */
 export function fitStage(w, h, onFit) {
   const measure = () => {
     const fit = Math.min(window.innerWidth / w, window.innerHeight / h);

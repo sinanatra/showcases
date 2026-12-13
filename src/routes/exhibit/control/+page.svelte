@@ -1,6 +1,5 @@
 <script>
-  // The controller (iPad): the whole timeline with the projection's lens, and
-  // the filters of /latest. ?idle=600: seconds without a touch before it resets.
+  // ?idle=600: seconds without a touch before it resets
   import { onMount, tick } from "svelte";
   import { get } from "svelte/store";
   import DataControls from "$lib/components/DataControls.svelte";
@@ -18,13 +17,12 @@
   let mapBox = $state();
   let mapReady = $state(false);
   let layouts = null;
-  /** @type {any} */
   let built = null;
   let switching = null;
   let mapView = { x: 0, y: 0, k: 1 };
-  let yearMarks = $state.raw(/** @type {{year:number,x:number}[]} */ ([]));
+  let yearMarks = $state.raw(([]));
   let yearsTop = $state(0);
-  let lens = $state.raw(/** @type {{x:number,y:number,w:number,h:number}|null} */ (null));
+  let lens = $state.raw((null));
   let lensPx = $derived(
     lens && mapReady
       ? {
@@ -73,7 +71,6 @@
     if (built && l !== built.lang) useLang(l);
   });
 
-  // found: white; the rest, names too, faint
   function lightChosen() {
     if (!built) return;
     const c = choice(built);
@@ -119,7 +116,6 @@
   const up = () => (dragging = false);
 
   let ready = $state(false);
-  /** @type {Record<string, string>} */
   let translations = {};
   let current = $state.raw(initialState());
   let link;
@@ -255,7 +251,7 @@
 <style>
   :global(html),
   :global(body) {
-    background: #000;
+    background: var(--black);
     overflow: hidden;
     overscroll-behavior: none;
   }
@@ -290,27 +286,27 @@
   .control :global(.controls select.chosen),
   .control :global(.controls input:not([type="checkbox"])),
   .control :global(.controls .inline-checkbox) {
-    background-color: #000;
-    color: rgba(255, 255, 255, 0.75);
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    background-color: var(--black);
+    color: var(--grey);
+    border: 1px solid var(--white-dim);
   }
   .control :global(.controls select.chosen),
   .control :global(.controls input:not([type="checkbox"]):not(:placeholder-shown)) {
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.6);
+    color: var(--white);
+    border-color: var(--grey);
   }
   .control :global(.controls .clear) {
-    border-left-color: rgba(255, 255, 255, 0.3);
+    border-left-color: var(--white-dim);
   }
   .control :global(.controls .suggestions) {
-    border-color: rgba(255, 255, 255, 0.3);
+    border-color: var(--white-dim);
   }
   .control :global(.controls .suggestions li.active) {
-    background: rgba(255, 255, 255, 0.15);
-    color: #fff;
+    background: var(--white-faint);
+    color: var(--white);
   }
   .control :global(.controls input[type="checkbox"]) {
-    accent-color: #555;
+    accent-color: var(--grey-dark);
   }
 
   .map {
@@ -318,7 +314,7 @@
     flex: 0 0 55%;
     touch-action: none;
     overflow: hidden;
-    background: #000;
+    background: var(--black);
   }
   .map canvas {
     position: absolute;
@@ -332,15 +328,15 @@
     left: 0;
     right: 0;
     height: 2.4rem;
-    background: #000;
+    background: var(--black);
     pointer-events: none;
   }
   .years span {
     position: absolute;
     top: 0;
     padding: 0.35rem 0 0 0.3rem;
-    border-left: 1px solid rgba(255, 255, 255, 0.3);
-    color: #fff;
+    border-left: 1px solid var(--white-dim);
+    color: var(--white);
     font-family: var(--font-mono);
     font-size: 1.15rem;
     line-height: 1;
@@ -350,8 +346,8 @@
   .lens {
     position: absolute;
     box-sizing: border-box;
-    border: 2px solid #fff;
-    box-shadow: 0 0 0 1px #000;
+    border: 2px solid var(--white);
+    box-shadow: 0 0 0 1px var(--black);
     pointer-events: none;
   }
   .filters {
@@ -366,11 +362,11 @@
     bottom: 1.5rem;
     right: 1.5rem;
     display: flex;
-    border: 1px solid #fff;
+    border: 1px solid var(--white);
   }
   .lang-switch button {
-    background: #000;
-    color: #fff;
+    background: var(--black);
+    color: var(--white);
     font-family: var(--font-mono);
     font-size: 1.6rem;
     padding: 0.45em 0.8em;
@@ -378,7 +374,7 @@
     border: none;
   }
   .lang-switch button.active {
-    color: #000;
-    background: #fff;
+    color: var(--black);
+    background: var(--white);
   }
 </style>

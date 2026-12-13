@@ -43,7 +43,7 @@ export function getKeywordVariants(canon, english = false) {
 
 const NOT_IN_WORD_BEFORE = "(?<![\\p{L}\\p{N}_])";
 
-function stemRegex(/** @type {string[]} */ stems) {
+function stemRegex(stems) {
   if (!stems?.length) return null;
   return new RegExp(
     `${NOT_IN_WORD_BEFORE}(?:${stems.map((s) => escapeRe(s.toLowerCase())).join("|")})`,
@@ -57,13 +57,13 @@ const AUGMENT_RULES = datasetCategories.map((c) => ({
 }));
 
 function groupIncludes(
-  /** @type {string[]} */ kws,
-  /** @type {string} */ canon,
+  kws,
+  canon,
 ) {
   return kws.some(
     (k) =>
       (keywordsGroup[
-        /** @type {keyof typeof keywordsGroup} */ (
+        (
           String(k || "").toLowerCase()
         )
       ] || "") === canon,
@@ -71,8 +71,8 @@ function groupIncludes(
 }
 
 export function augmentKeywordMatch(
-  /** @type {string[]} */ keywordMatch,
-  /** @type {string} */ text,
+  keywordMatch,
+  text,
 ) {
   const kws = Array.isArray(keywordMatch) ? [...keywordMatch] : [];
   const hay = String(text || "").toLowerCase();

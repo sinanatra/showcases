@@ -33,7 +33,7 @@
   .related {
     margin-top: 1.5rem;
     padding-top: 1rem;
-    border-top: 1px solid #444;
+    border-top: 1px solid var(--grey-dark);
   }
 
   .related-list {
@@ -47,17 +47,17 @@
     align-items: center;
     gap: .5rem;
     padding: .5rem;
-    background: rgba(255, 255, 255, 0.05);
-    color: #fff;
+    background: var(--white-faint);
+    color: var(--white);
     text-decoration: none;
   }
 
   .related-item:hover {
-    color: var(--color-1, #fff);
+    color: var(--accent);
   }
 
   .arrow {
-    color: var(--color-1, #fff);
+    color: var(--accent);
     font-weight: bold;
     flex-shrink: 0;
   }

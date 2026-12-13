@@ -1,6 +1,3 @@
-// @ts-nocheck (the ws package ships no types)
-// Vite plugin (dev and preview): passes every message of an exhibition page
-// on to all the others, for pages on different devices.
 import { WebSocketServer } from "ws";
 
 export const RELAY_PATH = "/exhibit-ws";

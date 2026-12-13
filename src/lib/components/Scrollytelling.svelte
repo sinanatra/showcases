@@ -10,7 +10,6 @@
     src = null,
     threshold = 0.6,
     data = {},
-    heroStartGap = 120,
     heroStartZoom = 1
   } = $props();
 
@@ -140,7 +139,7 @@
   {#each availableLangs as l}
     <button
       class:active={$lang === l}
-      on:click={() => setLang(l)}
+      onclick={() => setLang(l)}
       aria-pressed={$lang === l}
     >
       {l.toUpperCase()}
@@ -161,7 +160,7 @@
             playsinline
             preload="metadata"
             poster={current.media?.poster}
-            on:ended={handleEnded}
+            onended={handleEnded}
             transition:fade
           >
             {#if Array.isArray(current.media?.sources) && current.media.sources.length}
@@ -182,7 +181,7 @@
         {/if}
       {/key}
     {:else if status === "loading" || heroActive}
-      <div class="bg-media" style="background:#000;"></div>
+      <div class="bg-media"></div>
     {/if}
   </div>
 
@@ -198,17 +197,15 @@
             scene={s}
             index={i}
             scrollHintLabel={s._cta?.[0]?._label || "Scroll to explore"}
-            startGap={heroStartGap}
             startZoom={heroStartZoom}
-            vizYOffset={20}
             showText={true}
-            on:scrollhint={() => scrollToStep(1)}
+            onscrollhint={() => scrollToStep(1)}
           >
-            <svelte:fragment slot="controls-inline">
+            {#snippet controls()}
               <div class="hero-controls-panel">
                 <DataControls floating={false} toggleOnly />
               </div>
-            </svelte:fragment>
+            {/snippet}
           </HeroViz>
         {:else}
           <section class="step" aria-label={"section-" + i}>
@@ -227,7 +224,6 @@
                   {#each s._cta as link}
                     <a
                       href={link.href}
-                      sveltekit:prefetch
                       class:disabled={link.visible === false}
                       aria-disabled={link.visible === false}
                     >
@@ -254,18 +250,18 @@
     gap: 10px;
   }
   .lang-switch button {
-    background: #111;
-    color: #eee;
+    background: var(--grey-dark);
+    color: var(--grey-light);
     font-size: 0.9rem;
     cursor: pointer;
     border: none;
   }
   .lang-switch button.active {
-    color: #000;
-    background: #fff;
+    color: var(--black);
+    background: var(--white);
   }
   .scrolly {
-    background: #000;
+    background: var(--black);
     position: relative;
     min-height: 100vh;
   }
@@ -275,6 +271,7 @@
     z-index: 0;
   }
   .bg-media {
+    background: var(--black);
     position: absolute;
     inset: 0;
     width: 100%;
@@ -314,13 +311,13 @@
     text-align: center;
   }
   h1 {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     font-size: 3em;
     font-weight: 400;
     margin: 0;
   }
   h2 {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     font-size: 1.5em;
     font-weight: 400;
     margin: 0;
@@ -339,18 +336,18 @@
 
   :global(.step a) {
     color: white;
-    text-decoration-color: var(--color-1);
+    text-decoration-color: var(--accent);
     text-underline-offset: 2px;
   }
 
   .links a {
-    color: #fff;
+    color: var(--white);
     text-decoration: none;
     border-bottom: 1px solid transparent;
   }
   .links a span:hover {
-    background: var(--color-1);
-    color: #000;
+    background: var(--accent);
+    color: var(--black);
   }
   .hero-controls-panel {
     display: flex;
@@ -366,7 +363,7 @@
     width: 100%;
     position: static;
     margin-top: 0;
-    color: #fff;
+    color: var(--white);
     background: transparent;
     box-shadow: none;
     border-radius: 0;

@@ -1,5 +1,4 @@
-// The state travels whole, stamped with a revision and the id of the page that
-// made it; every page keeps the newest, so reloaded pages pick up where others are.
+// every page keeps the newest revision, so a reloaded page picks up where the others are
 import { createFilterState } from "$lib/stores";
 
 export const defaultData = () => ({ filters: createFilterState(), lang: "en" });
@@ -16,7 +15,6 @@ export const next = (state, patch, by) => ({ rev: state.rev + 1, by, data: { ...
 
 export const isDefault = (data) => JSON.stringify(data) === JSON.stringify(defaultData());
 
-/** A number or string setting from the page address. */
 export function param(name, fallback) {
   if (typeof location === "undefined") return fallback;
   const v = new URLSearchParams(location.search).get(name);
@@ -25,7 +23,7 @@ export function param(name, fallback) {
   return Number.isFinite(Number(v)) ? Number(v) : fallback;
 }
 
-/** Keeps the screen on where the browser allows it (https or localhost). */
+// wake lock needs https or localhost
 export function keepAwake() {
   let lock = null;
   const request = async () => {

@@ -83,7 +83,7 @@
     backface-visibility: hidden;
   }
   .back {
-    background: #e6e6e6;
+    background: var(--grey-light);
     transform: rotateX(180deg);
   }
 

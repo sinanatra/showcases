@@ -24,7 +24,7 @@
 
 <style>
   main {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     max-width: 720px;
     display: grid;
     gap: 1rem;
@@ -35,18 +35,18 @@
     flex-direction: column;
     gap: 0.5rem;
     padding: 1.25rem;
-    background: rgba(255, 255, 255, 0.05);
-    color: #fff;
+    background: var(--white-faint);
+    color: var(--white);
     text-decoration: none;
   }
   .card:hover {
-    color: var(--color-1);
+    color: var(--accent);
   }
   .card.disabled {
     opacity: 0.6;
     cursor: not-allowed;
     pointer-events: none;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--white-faint);
   }
   .title {
     font-size: 1.8rem;

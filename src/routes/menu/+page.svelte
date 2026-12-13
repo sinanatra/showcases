@@ -1,27 +1,45 @@
-<section>
-  <a data-sveltekit-reload href="/">Home</a> <br /><br />
-  <a data-sveltekit-reload href="/latest">Latest</a> <br /><br />
-  <a data-sveltekit-reload href="/timeline">Timeline</a> <br /><br />
-  <a data-sveltekit-reload href="/timeline-animated">Timeline Animated</a>
-  <br /><br />
-  <a data-sveltekit-reload href="/timeline-categorical">Timeline Categorical</a>
-  <br /><br />
-  <a data-sveltekit-reload href="/stories">Stories</a> <br /><br />
-  <a data-sveltekit-reload href="/reports">Reports</a> <br /><br />
-  <a data-sveltekit-reload href="/exhibit/timeline/">Exhibition: Projection</a>
-  <br /><br />
-  <a data-sveltekit-reload href="/exhibit/control/">Exhibition: Controller</a>
-  <br /><br />
-</section>
+<script>
+  const current = [
+    ["/", "Home"],
+    ["/timeline-categorical/", "Timeline Categorical"],
+    ["/stories/", "Stories"],
+    ["/reports/", "Reports"],
+    ["/exhibit/timeline/", "Exhibition: Projection"],
+    ["/exhibit/control/", "Exhibition: Controller"],
+  ];
+
+  const archive = [
+    ["/archive/latest/", "Latest"],
+    ["/archive/timeline/", "Timeline"],
+    ["/archive/timeline-animated/", "Timeline Animated"],
+  ];
+</script>
+
+<nav>
+  {#each current as [href, label]}
+    <a data-sveltekit-reload {href}>{label}</a>
+  {/each}
+
+  <h2>Archive</h2>
+  {#each archive as [href, label]}
+    <a data-sveltekit-reload {href}>{label}</a>
+  {/each}
+</nav>
 
 <style>
-  section {
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 1em;
     margin: 1rem;
-
   }
   a {
-    color: white;
+    color: var(--white);
     font-size: 36px;
     text-decoration: none;
+  }
+  h2 {
+    margin-top: 1em;
+    color: var(--grey);
   }
 </style>

@@ -3,14 +3,11 @@
   import * as d3 from "d3";
   import { articles } from "$lib/stores";
   import { loadArticles } from "$lib/utils/loadArticles";
-  import { parseDateLoose } from "$lib/utils/parseDate";
-  import { detectRegion } from "$lib/utils/detectRegion";
-  import { normalizeDistrict } from "$lib/constants/districts";
   import CatPanel from "./CatPanel.svelte";
   import TimelineGrid from "./TimelineGrid.svelte";
   import TimelineItems from "./TimelineItems.svelte";
   import CategoryMarkers from "./CategoryMarkers.svelte";
-  import { jsPDF } from "jspdf";
+  import LiveSearch from "./LiveSearch.svelte";
   import {
     PDF_WIDTH_CM, PDF_HEIGHT_CM, PRINT_TEXT_PT, EXPORT_DIVISOR,
     DEFAULT_CATEGORIES,
@@ -18,9 +15,12 @@
     DEFAULT_REVERSED, DEFAULT_TEXT_ALIGN,
   } from "$lib/timeline/config.js";
   import { settings, charW, distCW, lineH, lineHBoth, axisPad, boxBelow } from "$lib/timeline/settings.svelte.js";
-  import { matchesCategory, snippetSegments, placeItems, groupBranchesBySentence, segmentText, findBoilerplate } from "$lib/timeline/catTimeline.js";
-  import { download } from "$lib/utils/download";
-  import { loadReportTranslations, englishText } from "$lib/utils/reportTranslations";
+  import { placeItems, segmentText } from "$lib/timeline/catTimeline.js";
+  import { buildItems, LIVE_ID } from "$lib/timeline/items.js";
+  import { placeBranchLabels } from "$lib/timeline/branchLabels.js";
+  import { contentBounds, exportSVG as saveSVG, exportPNG as savePNG, exportPDF as savePDF, MM_PER_PT, printScale as computePrintScale } from "$lib/timeline/export.js";
+  import { attachZoom } from "$lib/timeline/zoom.js";
+  import { loadReportTranslations } from "$lib/utils/reportTranslations";
 
   let categories    = $state(DEFAULT_CATEGORIES.map(c => ({ ...c })));
   let langMode = $state("both");
@@ -40,25 +40,13 @@
 
   let showBerlin = $state(DEFAULT_SHOW_BERLIN);
   let showBrandenburg = $state(DEFAULT_SHOW_BRANDENBURG);
-  function passesRegion(a) {
-    const r = detectRegion(a);
-    if (r === "Berlin") return showBerlin;
-    if (r === "Brandenburg") return showBrandenburg;
-    return true;
-  }
-
-  function passesBilanz(a) {
-    return !/bilanz/i.test(a.Title || "");
-  }
 
   let hasInitialFit = false;
   let ticks = $state.raw([]);
   let placed = $state.raw([]);
   let branchPaths = $state.raw([]);
   let counts = $state.raw({});
-  const LIVE_ID = "__live";
   let liveQuery = $state("");
-  let liveTimer;
   let dataSvgW = $state(4000);
   let svgH = $state(600);
   let contentW = $state(4000);
@@ -71,81 +59,8 @@
   let branchCats = [];
 
   function computeItems() {
-    findBoilerplate($articles);
-    const arts = $articles.filter(a => passesRegion(a) && passesBilanz(a));
-    if (!arts.length || !categories.length) {
-      builtItems = [];
-      counts = {};
-      return;
-    }
-
-    const MIN_DATE = new Date("2020-01-01");
-    const parsed = arts.flatMap((a) => {
-      const d = parseDateLoose(a.ExtractedDate || a.Date);
-      if (!d || d < MIN_DATE) return [];
-      return [
-        {
-          date: d,
-          title: (a.Title || "").trim(),
-          text: (a.Text || "").trim(),
-          raw: a,
-          district: normalizeDistrict(a.ExtractedDistrict, detectRegion(a)),
-        },
-      ];
-    });
-    if (!parsed.length) {
-      builtItems = [];
-      return;
-    }
-
-    branchCats = categories.filter((c) => c.type === "canonical");
-    const highlightCats = categories.filter((c) => c.type !== "canonical");
-
-    const live = liveQuery.trim().toLowerCase();
-    if (live.length >= 2) {
-      const paint = highlightCats[0] ?? {};
-      highlightCats.unshift({
-        id: LIVE_ID,
-        on: true,
-        color: paint.color ?? "#ffe600",
-        colorEnd: paint.colorEnd ?? "#ffffff",
-        match: (a) =>
-          `${a.Title || ""} ${a.Text || ""}`.toLowerCase().includes(live) || englishText(a).includes(live),
-      });
-    }
-
-    const items = [];
-    const newCounts = {};
-    for (const cat of categories) newCounts[cat.id] = 0;
-    newCounts[LIVE_ID] = 0;
-
-    for (const p of parsed) {
-      const matchedBranches = branchCats.filter((cat) => matchesCategory(p.raw, cat));
-      if (!matchedBranches.length) continue;
-
-      const matchedHighlights = highlightCats.filter(
-        (cat) => cat.on && matchesCategory(p.raw, cat),
-      );
-      for (const cat of matchedHighlights) newCounts[cat.id]++;
-      const matchedHighlight = matchedHighlights[0];
-
-      for (const catIds of groupBranchesBySentence(p, matchedBranches)) {
-        for (const id of catIds) newCounts[id]++;
-        const primaryCat = matchedBranches.find((c) => c.id === catIds[0]);
-        const pre = {
-          ...p,
-          catId: catIds[0],
-          catIds,
-          color: matchedHighlight ? matchedHighlight.color : primaryCat.color,
-          colorEnd: matchedHighlight ? matchedHighlight.colorEnd : primaryCat.colorEnd,
-          highlightId: matchedHighlight?.id ?? null,
-        };
-        items.push({ ...pre, segments: snippetSegments(pre, [...categories, ...highlightCats.filter((c) => c.id === LIVE_ID)]) });
-      }
-    }
-
-    builtItems = items;
-    counts = newCounts;
+    const regions = { Berlin: showBerlin, Brandenburg: showBrandenburg };
+    ({ items: builtItems, counts, branchCats } = buildItems($articles, categories, { regions, liveQuery }));
   }
 
   function layout(ignoreMinWidth = false) {
@@ -189,15 +104,7 @@
       .domain([new Date(dMin.getFullYear(), 0, 1), dMax])
       .range(reversed ? [W - settings.H_PAD, settings.H_PAD] : [settings.H_PAD, W - settings.H_PAD]);
 
-    const pad2 = (n) => String(n).padStart(2, "0");
-    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const formatTick = (d) =>
-      settings.TICK_LABEL_FORMAT.replace(/YYYY|YY|MMM|MM|DD/g, (token) =>
-        token === "YYYY" ? String(d.getFullYear())
-        : token === "YY" ? pad2(d.getFullYear() % 100)
-        : token === "MMM" ? MONTHS[d.getMonth()]
-        : token === "MM" ? pad2(d.getMonth() + 1)
-        : pad2(d.getDate()));
+    const formatTick = d3.timeFormat(settings.TICK_LABEL_FORMAT);
     const makeTick = (d) => ({
       x: xScale(d),
       isYear: d.getMonth() === 0,
@@ -266,148 +173,7 @@
     baselineY = bl;
     placed = allPlaced;
 
-    const LABEL_CLEARANCE = 50;
-    const OUTLIER_PX = 100;
-    const MARKER_LABEL_FS = settings.MARKER_LABEL_FS;
-    const MARKER_LABEL_DY = settings.MARKER_LABEL_DY;
-    const LABEL_CW = MARKER_LABEL_FS * (settings.CHAR_RATIO + 0.03);
-    const LABEL_GAP_PX = 40;
-    const MAX_TILT_DEG = 130;
-    const MAX_REPEATS = Math.max(1, Math.round(settings.MARKER_LABEL_REPEATS) || 1);
-    const LABEL_START_RATIO = Math.min(0.95, Math.max(0, settings.MARKER_LABEL_START / 100));
-
-    const wordsFor = (cat) => {
-      if (langMode === "de") return [cat.labelDe || cat.label];
-      if (langMode === "en") return [cat.label];
-      return [cat.labelDe || cat.label, cat.label];
-    };
-
-    const labels = [];
-    const labelBounds = [];
-
-    for (const cat of branchCats.filter((c) => c.on)) {
-      const items = allPlaced
-        .filter((p) => p.catId === cat.id)
-        .sort((a, b) => a.x - b.x);
-      if (!items.length) continue;
-
-      const raw = items.map((it) => ({ x: it.x, y: bl - it.y }));
-      const trend = [raw[0]];
-      let stuck = 0;
-      for (let i = 1; i < raw.length; i++) {
-        const prev = trend[trend.length - 1];
-        if (Math.abs(raw[i].y - prev.y) > OUTLIER_PX) {
-          stuck++;
-          if (stuck < 3) continue;
-        }
-        trend.push(raw[i]);
-        stuck = 0;
-      }
-      if (trend.length < 2) {
-        const longest = Math.max(...wordsFor(cat).map((w) => w.length)) * LABEL_CW;
-        trend.push({ x: trend[0].x + longest, y: trend[0].y });
-      }
-
-      const segLens = [];
-      let length = 0;
-      for (let i = 1; i < trend.length; i++) {
-        const l = Math.hypot(trend[i].x - trend[i - 1].x, trend[i].y - trend[i - 1].y);
-        segLens.push(l);
-        length += l;
-      }
-      if (!length) continue;
-
-      const pointAt = (offset) => {
-        let acc = 0;
-        for (let i = 0; i < segLens.length; i++) {
-          if (acc + segLens[i] >= offset || i === segLens.length - 1) {
-            const t = segLens[i] ? (offset - acc) / segLens[i] : 0;
-            const a = trend[i], b = trend[i + 1];
-            return {
-              x: a.x + (b.x - a.x) * Math.min(1, Math.max(0, t)),
-              y: a.y + (b.y - a.y) * Math.min(1, Math.max(0, t)),
-              dx: b.x - a.x, dy: b.y - a.y,
-            };
-          }
-          acc += segLens[i];
-        }
-        const a = trend[trend.length - 2], b = trend[trend.length - 1];
-        return { x: b.x, y: b.y, dx: b.x - a.x, dy: b.y - a.y };
-      };
-
-      const words = wordsFor(cat);
-
-      const place = (word, start, force = false) => {
-        const halfW = (word.length * LABEL_CW) / 2;
-        const offset = start + halfW;
-        const p = pointAt(offset);
-        const tiltDeg = Math.abs(Math.atan2(p.dy, p.dx) * 180 / Math.PI);
-        if (tiltDeg > MAX_TILT_DEG && !force) return false;
-
-        const SUB_SAMPLES = 5;
-        const subPts = [];
-        for (let k = 0; k < SUB_SAMPLES; k++) {
-          const sp = pointAt(start + (halfW * 2 * k) / (SUB_SAMPLES - 1));
-          subPts.push({ x: sp.x, y: sp.y - LABEL_CLEARANCE });
-        }
-        const collisionPad = MARKER_LABEL_FS * 0.65;
-        const bounds = {
-          left: Math.min(...subPts.map((sp) => sp.x)) - collisionPad,
-          right: Math.max(...subPts.map((sp) => sp.x)) + collisionPad,
-          top: Math.min(...subPts.map((sp) => sp.y)) + MARKER_LABEL_DY - collisionPad,
-          bottom: Math.max(...subPts.map((sp) => sp.y)) + MARKER_LABEL_DY + collisionPad,
-        };
-        const overlapsLabel = labelBounds.some((other) =>
-          bounds.left < other.right && bounds.right > other.left &&
-          bounds.top < other.bottom && bounds.bottom > other.top,
-        );
-        if (overlapsLabel && !force) return false;
-
-        const extend = (from, to) => {
-          const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-          const pad = halfW * 0.2 + MARKER_LABEL_FS;
-          return { x: to.x + ((to.x - from.x) / len) * pad, y: to.y + ((to.y - from.y) / len) * pad };
-        };
-        const pathPts = [
-          extend(subPts[1], subPts[0]),
-          ...subPts,
-          extend(subPts[subPts.length - 2], subPts[subPts.length - 1]),
-        ];
-        const d = d3.line()
-          .x((sp) => sp.x)
-          .y((sp) => sp.y)
-          .curve(d3.curveCatmullRom.alpha(1.8))(pathPts);
-        let pathLen = 0;
-        for (let k = 1; k < pathPts.length; k++)
-          pathLen += Math.hypot(pathPts[k].x - pathPts[k - 1].x, pathPts[k].y - pathPts[k - 1].y);
-        labels.push({ cat, id: `branch-label-${cat.id}-${labels.length}`, d, startOffset: pathLen / 2, text: word });
-        labelBounds.push(bounds);
-        return true;
-      };
-
-      let placedAny = false;
-      for (let wi = 0; wi < MAX_REPEATS; wi++) {
-        const word = words[wi % words.length];
-        const wordW = word.length * LABEL_CW;
-        const progress = MAX_REPEATS > 1 ? wi / (MAX_REPEATS - 1) : 0;
-        const labelStart = length * LABEL_START_RATIO +
-          Math.max(0, length * (1 - LABEL_START_RATIO) - wordW) * progress;
-        const slot = MAX_REPEATS > 1
-          ? Math.max(0, length * (1 - LABEL_START_RATIO) - wordW) / (MAX_REPEATS - 1)
-          : length - labelStart - wordW;
-        const step = Math.max(wordW / 4, 1);
-        for (let shift = 0; shift === 0 || (shift < slot && labelStart + shift + wordW <= length); shift += step) {
-          if (place(word, labelStart + shift)) { placedAny = true; break; }
-        }
-      }
-      if (!placedAny) {
-        const word = words[0];
-        const wordW = word.length * LABEL_CW;
-        const step = Math.max(wordW / 4, 1);
-        for (let start = 0; (start === 0 || start + wordW <= length) && !placedAny; start += step) placedAny = place(word, start);
-      }
-    }
-
+    const { labels, bounds: labelBounds } = placeBranchLabels(allPlaced, branchCats, bl, langMode, settings);
     branchPaths = labels;
 
     svgH = bl + axisPad();
@@ -418,11 +184,11 @@
       minX = Math.min(minX, p.x - districtW - 2);
       maxX = Math.max(maxX, p.x + itemWidth(p) - districtW + 2);
     }
-    const pad = MARKER_LABEL_FS * 0.65;
+    const pad = settings.MARKER_LABEL_FS * 0.65;
     for (const b of labelBounds) {
       minX = Math.min(minX, b.left + pad);
       maxX = Math.max(maxX, b.right - pad);
-      minY = Math.min(minY, b.top + pad - MARKER_LABEL_FS * 0.8);
+      minY = Math.min(minY, b.top + pad - settings.MARKER_LABEL_FS * 0.8);
     }
     contentW = maxX - minX;
     contentH = svgH - minY;
@@ -497,58 +263,17 @@
 
   let svgEl = $state(null);
   let zoomTransform = $state(d3.zoomIdentity);
-  let zoomBehavior = (null);
+  let zoom = null;
 
   $effect(() => {
     if (!svgEl) return;
-    zoomBehavior = d3
-      .zoom()
-      .scaleExtent([0.1, 10])
-      .on("zoom", (e) => {
-        zoomTransform = e.transform;
-      });
-    d3.select(svgEl).call(zoomBehavior);
-    return () => {
-      d3.select(svgEl).on(".zoom", null);
-    };
+    zoom = attachZoom(svgEl, (t) => (zoomTransform = t));
+    return zoom.destroy;
   });
 
-  function fitContent() {
-    if (!svgEl || !zoomBehavior) return;
-    const cW = svgEl.clientWidth;
-    const cH = svgEl.clientHeight;
-    if (!cW || !cH) return;
-    const scale = Math.min(cW / dataSvgW, cH / svgH) * 0.97;
-    zoomBehavior.scaleExtent([Math.min(0.1, scale), 10]);
-    const tx = (cW - dataSvgW * scale) / 2;
-    const ty = Math.max(4, (cH - svgH * scale) / 2);
-    d3.select(svgEl).call(
-      zoomBehavior.transform,
-      d3.zoomIdentity.translate(tx, ty).scale(scale),
-    );
-  }
-
-  function resetZoom() {
-    fitContent();
-  }
-
-  function zoomTo(scale) {
-    if (!svgEl || !zoomBehavior) return;
-    const cW = svgEl.clientWidth, cH = svgEl.clientHeight;
-    if (!cW || !cH || !(scale > 0)) return;
-    zoomBehavior.scaleExtent([Math.min(0.01, scale), Math.max(10, scale)]);
-    const ty = Math.min(4, cH - svgH * scale);
-    d3.select(svgEl).call(zoomBehavior.transform, d3.zoomIdentity.translate(4, ty).scale(scale));
-  }
-
-  function fitHeight() {
-    if (!svgEl) return;
-    zoomTo((svgEl.clientHeight / svgH) * 0.97);
-  }
-
-  function showPrintSize() {
-    zoomTo(printScale ? (printScale * 96) / 25.4 : 1);
-  }
+  const fitContent = () => zoom?.fit(dataSvgW, svgH);
+  const fitHeight = () => zoom?.zoomTo((svgEl.clientHeight / svgH) * 0.97, svgH);
+  const showPrintSize = () => zoom?.zoomTo((printScale * 96) / 25.4, svgH);
 
   let exporting = $state(false);
   let exportingPng = $state(false);
@@ -556,26 +281,14 @@
   let pdfWidthCm = $state(PDF_WIDTH_CM);
   let pdfHeightCm = $state(PDF_HEIGHT_CM);
 
-  const MM_PER_PT = 25.4 / 72;
   let textPtTarget = $state(PRINT_TEXT_PT);
   let exportDivisor = $state(EXPORT_DIVISOR);
-  const DEFAULT_PRINT_SCALE = 25.4 / 96;
   let printScale = $derived(
-    textPtTarget
-      ? (textPtTarget * MM_PER_PT) / settings.FS
-      : pdfWidthCm && pdfHeightCm
-        ? Math.min((pdfWidthCm * 10) / contentW, (pdfHeightCm * 10) / contentH)
-        : pdfWidthCm
-          ? (pdfWidthCm * 10) / contentW
-          : pdfHeightCm
-            ? (pdfHeightCm * 10) / contentH
-            : DEFAULT_PRINT_SCALE,
+    computePrintScale({ textPt: textPtTarget, widthCm: pdfWidthCm, heightCm: pdfHeightCm, contentW, contentH, fontSize: settings.FS }),
   );
   let fileScale = $derived(printScale / Math.max(1, Number(exportDivisor) || 1));
-  let textPt = $derived(printScale ? (settings.FS * printScale) / MM_PER_PT : null);
-  let printSizeCm = $derived(
-    printScale ? [(contentW * printScale) / 10, (contentH * printScale) / 10] : null,
-  );
+  let textPt = $derived((settings.FS * printScale) / MM_PER_PT);
+  let printSizeCm = $derived([(contentW * printScale) / 10, (contentH * printScale) / 10]);
   let tooTall = $derived(
     !!(textPtTarget && pdfWidthCm && pdfHeightCm && printSizeCm && printSizeCm[1] > pdfHeightCm + 0.5),
   );
@@ -613,322 +326,26 @@
     await tick();
   }
 
-  let _fontB64 = (null);
-  let _fontTtfB64 = (null);
-
-  async function injectFontStyle(clone) {
-    if (!_fontB64) {
-      const res = await fetch('/fonts/Pitch_Semibold.otf').catch(() => null);
-      const bytes = res?.ok ? new Uint8Array(await res.arrayBuffer()) : null;
-      if (bytes && String.fromCharCode(...bytes.slice(0, 4)) === 'OTTO') {
-        let bin = '';
-        for (const b of bytes) bin += String.fromCharCode(b);
-        _fontB64 = btoa(bin);
-      }
-    }
-    const ns = 'http://www.w3.org/2000/svg';
-    let defs = clone.querySelector('defs');
-    if (!defs) {
-      defs = document.createElementNS(ns, 'defs');
-      clone.insertBefore(defs, clone.firstChild);
-    }
-    const style = document.createElementNS(ns, 'style');
-    style.textContent = [
-      ':root, svg { --font-mono: "Pitch Sans", Courier, monospace; }',
-      ...(_fontB64
-        ? [
-            '@font-face {',
-            '  font-family: "Pitch Sans";',
-            `  src: url("data:font/otf;base64,${_fontB64}") format("opentype");`,
-            '  font-weight: 600; font-style: normal;',
-            '}',
-          ]
-        : []),
-    ].join('\n');
-    defs.insertBefore(style, defs.firstChild);
-  }
-
-  function getContentBounds() {
-    const fallback = { minX: 0, minY: 0, maxX: dataSvgW, maxY: svgH };
-    if (!svgEl) return fallback;
-    const group = (svgEl.querySelector(".zoom-group"));
-    if (!group || typeof group.getBBox !== "function") return fallback;
-    try {
-      const bbox = group.getBBox();
-      return {
-        minX: Math.min(0, bbox.x),
-        minY: Math.min(0, bbox.y),
-        maxX: Math.max(dataSvgW, bbox.x + bbox.width),
-        maxY: Math.max(svgH, bbox.y + bbox.height),
-      };
-    } catch {
-      return fallback;
-    }
-  }
+  const bounds = () => contentBounds(svgEl, dataSvgW, svgH);
 
   async function exportSVG() {
-    if (!svgEl) return;
     exporting = true;
-    const clone = (svgEl.cloneNode(true));
-    clone.querySelector(".zoom-group")?.setAttribute("transform", "");
-    const { minX, minY, maxX, maxY } = getContentBounds();
-    const width = maxX - minX;
-    const height = maxY - minY;
-    clone.setAttribute("viewBox", `${minX} ${minY} ${width} ${height}`);
-    clone.setAttribute("width", `${(width * fileScale).toFixed(2)}mm`);
-    clone.setAttribute("height", `${(height * fileScale).toFixed(2)}mm`);
-    await injectFontStyle(clone);
-    clone.querySelectorAll("[style]").forEach((el) => {
-      const s = el.getAttribute("style");
-      if (s && s.includes("var(--font-mono)")) {
-        el.setAttribute("style", s.replace(/var\(--font-mono\)/g, '"Pitch Sans", Courier, monospace'));
-      }
-    });
-    const blob = new Blob([new XMLSerializer().serializeToString(clone)], {
-      type: "image/svg+xml",
-    });
-    download(blob, "timeline-categories.svg");
+    await saveSVG(svgEl, bounds(), fileScale);
     exporting = false;
-  }
-
-  async function renderCanvas() {
-    if (!svgEl) return null;
-    const clone = (svgEl.cloneNode(true));
-    clone.querySelector(".zoom-group")?.setAttribute("transform", "");
-    const { minX, minY, maxX, maxY } = getContentBounds();
-    const totalW = maxX - minX;
-    const totalH = maxY - minY;
-
-    {
-      const ns = "http://www.w3.org/2000/svg";
-      let defs = clone.querySelector("defs");
-      if (!defs) { defs = document.createElementNS(ns, "defs"); clone.insertBefore(defs, clone.firstChild); }
-      const style = document.createElementNS(ns, "style");
-      style.textContent = ':root, svg { --font-mono: "Pitch Sans", Courier, monospace; }';
-      defs.insertBefore(style, defs.firstChild);
-    }
-
-    const MAX_DIM  = 32767;
-    const MAX_AREA = 268_000_000;
-    const scale = Math.min(
-      3,
-      MAX_DIM / totalW,
-      MAX_DIM / totalH,
-      Math.sqrt(MAX_AREA / (totalW * totalH)),
-    );
-    const outW = Math.round(totalW * scale);
-    const outH = Math.round(totalH * scale);
-    clone.setAttribute("viewBox", `${minX} ${minY} ${totalW} ${totalH}`);
-    clone.setAttribute("width",  String(outW));
-    clone.setAttribute("height", String(outH));
-
-    const s = new XMLSerializer().serializeToString(clone);
-    const svgBlob = new Blob([s], { type: "image/svg+xml" });
-    const svgUrl = URL.createObjectURL(svgBlob);
-    const img = new Image();
-    await new Promise((resolve, reject) => {
-      img.onload = resolve;
-      img.onerror = reject;
-      img.src = svgUrl;
-    });
-    URL.revokeObjectURL(svgUrl);
-
-    const canvas = document.createElement("canvas");
-    canvas.width  = outW;
-    canvas.height = outH;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, outW, outH);
-      ctx.drawImage(img, 0, 0, outW, outH);
-    }
-    return { canvas, outW, outH };
   }
 
   async function exportPNG() {
     exportingPng = true;
-    const rendered = await renderCanvas();
-    if (rendered) {
-      const { canvas } = rendered;
-      await new Promise((resolve) => {
-        canvas.toBlob((pngBlob) => {
-          if (pngBlob) download(pngBlob, "timeline-categories.png");
-          resolve();
-        }, "image/png");
-      });
-    }
+    await savePNG(svgEl, bounds());
     exportingPng = false;
   }
 
-  function flattenBranchLabels(clone) {
-    const ns = "http://www.w3.org/2000/svg";
-    const textPaths = clone.querySelectorAll("text > textPath");
-    if (!textPaths.length) return;
-
-    const measureSvg = document.createElementNS(ns, "svg");
-    measureSvg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden;";
-    const measurePath = document.createElementNS(ns, "path");
-    measureSvg.appendChild(measurePath);
-    document.body.appendChild(measureSvg);
-
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    if (!ctx) { document.body.removeChild(measureSvg); return; }
-    const HALO_ATTRS = ["dy", "font-size", "stroke", "stroke-width", "style"];
-    const FILL_ATTRS = ["dy", "font-size", "fill", "style"];
-
-    textPaths.forEach((textPathEl) => {
-      const textEl = textPathEl.parentNode;
-      const href = textPathEl.getAttribute("href") ||
-        textPathEl.getAttributeNS("http://www.w3.org/1999/xlink", "href");
-      const bp = branchPaths.find((b) => `#${b.id}` === href);
-      if (!bp) { textEl.remove(); return; }
-
-      measurePath.setAttribute("d", bp.d);
-      const len = measurePath.getTotalLength();
-      const fontSize = parseFloat(textEl.getAttribute("font-size")) || settings.MARKER_LABEL_FS;
-      ctx.font = `${fontSize}px Courier, monospace`;
-      const word = bp.text;
-      const totalW = ctx.measureText(word).width;
-      const hasHalo = textEl.getAttribute("stroke") && textEl.getAttribute("stroke") !== "none";
-
-      const frag = document.createDocumentFragment();
-      let cursor = bp.startOffset - totalW / 2;
-      for (const ch of word) {
-        const chW = ctx.measureText(ch).width;
-        const mid = Math.min(Math.max(cursor + chW / 2, 0), len);
-        const p0 = measurePath.getPointAtLength(mid);
-        const p1 = measurePath.getPointAtLength(Math.min(mid + 0.5, len));
-        const angle = (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI;
-        const transform = `translate(${p0.x},${p0.y}) rotate(${angle})`;
-
-        if (hasHalo) {
-          const halo = document.createElementNS(ns, "text");
-          for (const attr of HALO_ATTRS) {
-            const v = textEl.getAttribute(attr);
-            if (v != null) halo.setAttribute(attr, v);
-          }
-          halo.setAttribute("fill", "none");
-          halo.setAttribute("text-anchor", "middle");
-          halo.setAttribute("transform", transform);
-          halo.textContent = ch;
-          frag.appendChild(halo);
-        }
-
-        const t = document.createElementNS(ns, "text");
-        for (const attr of FILL_ATTRS) {
-          const v = textEl.getAttribute(attr);
-          if (v != null) t.setAttribute(attr, v);
-        }
-        t.setAttribute("text-anchor", "middle");
-        t.setAttribute("transform", transform);
-        t.textContent = ch;
-        frag.appendChild(t);
-        cursor += chW;
-      }
-      textEl.replaceWith(frag);
-    });
-
-    document.body.removeChild(measureSvg);
-  }
-
   async function exportPDF() {
-    if (!svgEl) return;
     exportingPdf = true;
     try {
-      await import("svg2pdf.js");
-
-      if (fitDebounceTimer) clearTimeout(fitDebounceTimer);
+      clearTimeout(fitDebounceTimer);
       await solvePrintLayout();
-
-      const clone = (svgEl.cloneNode(true));
-      clone.querySelector(".zoom-group")?.setAttribute("transform", "");
-      const { minX, minY, maxX, maxY } = getContentBounds();
-      const totalW = maxX - minX;
-      const totalH = maxY - minY;
-      clone.setAttribute("width", String(totalW));
-      clone.setAttribute("height", String(totalH));
-      clone.setAttribute("viewBox", `${minX} ${minY} ${totalW} ${totalH}`);
-
-      flattenBranchLabels(clone);
-
-      clone.querySelectorAll("[style]").forEach((el) => {
-        const style = el.getAttribute("style");
-        if (style && style.includes("var(--font-mono)")) {
-          el.setAttribute("style", style.replace(/var\(--font-mono\)/g, '"Pitch Sans", Courier, monospace'));
-        }
-      });
-
-      const PX_TO_PT = 0.75;
-      const MAX_PDF_PT = 14400;
-      let outW, outH;
-      if (printScale) {
-        outW = (totalW * fileScale) / MM_PER_PT;
-        outH = (totalH * fileScale) / MM_PER_PT;
-      } else {
-        const scale = Math.min(1, MAX_PDF_PT / (Math.max(totalW, totalH) * PX_TO_PT));
-        outW = totalW * PX_TO_PT * scale;
-        outH = totalH * PX_TO_PT * scale;
-      }
-      const userUnit = Math.max(1, Math.ceil(Math.max(outW, outH) / MAX_PDF_PT));
-      outW /= userUnit;
-      outH /= userUnit;
-
-      const pdf = new jsPDF({
-        orientation: outW >= outH ? "landscape" : "portrait",
-        unit: "pt",
-        format: [outW, outH],
-        userUnit,
-        compress: true,
-      });
-
-      let fontEmbedded = false;
-      try {
-        if (!_fontTtfB64) {
-          const res = await fetch("/fonts/Pitch_Semibold.ttf");
-          const bytes = new Uint8Array(await res.arrayBuffer());
-          if (res.ok && bytes[0] === 0 && bytes[1] === 1 && bytes[2] === 0 && bytes[3] === 0) {
-            let bin = "";
-            for (const b of bytes) bin += String.fromCharCode(b);
-            _fontTtfB64 = btoa(bin);
-          }
-        }
-        if (_fontTtfB64) {
-          pdf.addFileToVFS("PitchSans-Semibold.ttf", _fontTtfB64);
-          pdf.addFont("PitchSans-Semibold.ttf", "Pitch Sans", "normal");
-          pdf.addFont("PitchSans-Semibold.ttf", "Pitch Sans", "bold");
-          fontEmbedded = !!pdf.internal.getFont("Pitch Sans", "normal")?.metadata?.Unicode;
-        }
-      } catch {}
-
-      if (!fontEmbedded) {
-        console.warn("PDF export: Pitch Sans TTF not available, using a standard font.");
-        const balance = (text) => {
-          const chars = [...text];
-          const open = [];
-          chars.forEach((ch, k) => {
-            if (ch === "(") open.push(k);
-            else if (ch === ")") { if (open.length) open.pop(); else chars[k] = "]"; }
-          });
-          for (const k of open) chars[k] = "[";
-          return chars.join("");
-        };
-        const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (node.parentElement?.closest("text") && /[()]/.test(node.nodeValue ?? "")) {
-            node.nodeValue = balance(node.nodeValue ?? "");
-          }
-        }
-      }
-
-      await pdf.svg(clone, { x: 0, y: 0, width: outW, height: outH });
-      if (userUnit > 1) {
-        const bytes = new Uint8Array(pdf.output("arraybuffer"));
-        bytes.set(new TextEncoder().encode("%PDF-1.6"), 0);
-        download(new Blob([bytes], { type: "application/pdf" }), "timeline-categories.pdf");
-      } else {
-        pdf.save("timeline-categories.pdf");
-      }
+      await savePDF(svgEl, bounds(), { mmPerPx: fileScale, branchPaths, labelSize: settings.MARKER_LABEL_FS });
     } finally {
       exportingPdf = false;
     }
@@ -937,19 +354,7 @@
 
 <div class="page">
   <div class="data-col">
-    <label class="live-search" title="Highlight every report that contains this word, in German or English">
-      <input
-        type="search"
-        placeholder="search…"
-        value={liveQuery}
-        oninput={(e) => {
-          const v = e.currentTarget.value;
-          clearTimeout(liveTimer);
-          liveTimer = setTimeout(() => (liveQuery = v), 250);
-        }}
-      />
-      {#if liveQuery.trim().length >= 2}<span>{counts[LIVE_ID] ?? 0}</span>{/if}
-    </label>
+    <LiveSearch bind:query={liveQuery} count={counts[LIVE_ID] ?? 0} />
     <div class="chart-wrap">
       {#if !$articles.length}
         <p class="loading">Loading…</p>
@@ -991,7 +396,7 @@
     {exporting}
     {exportingPng}
     {exportingPdf}
-    onResetZoom={resetZoom}
+    onResetZoom={fitContent}
     onFitHeight={fitHeight}
     onPrintSize={showPrintSize}
     onExportSVG={exportSVG}
@@ -1003,7 +408,7 @@
 <style>
   :global(body) {
     margin: 0;
-    background: #fff;
+    background: var(--white);
     overflow: hidden;
   }
 
@@ -1011,7 +416,7 @@
     display: flex;
     width: 100vw;
     height: 100vh;
-    background: #fff;
+    background: var(--white);
     overflow: hidden;
   }
   .data-col {
@@ -1036,29 +441,9 @@
   :global(.item:hover) { opacity: 0.55 !important; }
   :global(.item-link) { cursor: pointer; }
 
-  .live-search {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: #555;
-  }
-  .live-search input {
-    width: 180px;
-    border: 1px solid #bbb;
-    background: #fff;
-    font: inherit;
-    padding: 4px 6px;
-  }
-
   .loading {
     padding: 32px;
-    color: #aaa;
+    color: var(--grey);
     font-size: 13px;
     font-family: var(--font-mono);
   }

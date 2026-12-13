@@ -134,7 +134,6 @@ export const filteredData = derived(
   ([$articles, $filters, $limit]) => newest(applyFilters($articles, $filters), $limit)
 );
 
-export const record = writable(false);
 
 export const availableRegions = derived(articles, ($articles) =>
   Array.from(new Set(($articles ?? []).map(detectRegion).filter(Boolean))).sort()

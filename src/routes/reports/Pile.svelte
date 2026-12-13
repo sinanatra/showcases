@@ -110,8 +110,8 @@
     will-change: transform;
   }
   polygon {
-    fill: #fff;
-    stroke: #ccc;
+    fill: var(--white);
+    stroke: var(--grey-light);
     stroke-width: 1;
     stroke-linejoin: round;
   }

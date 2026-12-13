@@ -40,8 +40,8 @@
 <style>
   .tooltip {
     position: fixed;
-    background: rgba(0, 0, 0, 1);
-    color: #cccccc;
+    background: var(--black);
+    color: var(--grey-light);
     padding: 5px 10px;
     z-index: 10;
 

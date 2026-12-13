@@ -1,5 +1,4 @@
 <script>
-  import { createEventDispatcher } from "svelte";
   import DataViz from "$lib/components/DataViz.svelte";
 
   let {
@@ -12,10 +11,11 @@
     startZoom = 0.8,
     startPan = { x: 0, y: 300 },
     showScrollHint = true,
-    showText = true
+    showText = true,
+    controls,
+    onscrollhint
   } = $props();
 
-  const dispatch = createEventDispatcher();
   let vizRef;
 
   let heading = $derived(scene?._heading || "");
@@ -24,7 +24,7 @@
   let links = $derived(Array.isArray(scene?._cta) ? scene._cta : []);
 
   function scrollNext() {
-    dispatch("scrollhint");
+    onscrollhint?.();
   }
   function handleInfoClick(event) {
     if (!infoInteractive) return;
@@ -65,7 +65,6 @@
           {#each links as link}
             <a
               href={link.href}
-              sveltekit:prefetch
               class:disabled={link.visible === false}
               aria-disabled={link.visible === false}
             >
@@ -76,19 +75,19 @@
       {/if}
     </article>
     <div class="hero-inline-controls">
-      <slot name="controls-inline" />
+      {@render controls?.()}
     </div>
     <div class="hero-zoom-controls" aria-label="Zoom controls">
       <button
         type="button"
-        on:click={() => vizRef?.zoomIn?.()}
+        onclick={() => vizRef?.zoomIn?.()}
         aria-label="Zoom in"
       >
         +
       </button>
       <button
         type="button"
-        on:click={() => vizRef?.zoomOut?.()}
+        onclick={() => vizRef?.zoomOut?.()}
         aria-label="Zoom out"
       >
         −
@@ -98,7 +97,7 @@
       <button
         type="button"
         class="scroll-hint"
-        on:click={() => {
+        onclick={() => {
           if (showText) scrollNext();
         }}
         aria-disabled={!showText}
@@ -123,13 +122,13 @@
     user-select: none;
   }
   h1 {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     font-size: 3em;
     font-weight: 400;
     margin: 0;
   }
   h2 {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     font-size: 1.5em;
     font-weight: 400;
     margin: 0;
@@ -147,13 +146,13 @@
     justify-content: center;
   }
   .links a {
-    color: #fff;
+    color: var(--white);
     text-decoration: none;
     border-bottom: 1px solid transparent;
   }
   .links a span:hover {
-    background: var(--color-1);
-    color: #000;
+    background: var(--accent);
+    color: var(--black);
   }
   .hero-viz-wrapper {
     background-color: black;
@@ -211,7 +210,7 @@
     left: 50%;
     transform: translateX(-50%);
     background: black;
-    color: rgb(126, 126, 126);
+    color: var(--grey);
     border: none;
     padding: 0.2rem .5rem;
     font-size: 0.8rem;

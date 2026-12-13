@@ -1,16 +1,11 @@
 <script>
-  // Billboard lines from static/exhibit/screensaver.md; "[drawing]" grows the
-  // fungal drawing, "[latest]" types in the newest reports (date, district, incident).
   import { onMount } from "svelte";
   import DataViz from "$lib/components/DataViz.svelte";
 
-  /** @type {{ lines: string[], settings: Record<string, number>, latest?: (n: number) => {date: string, place: string, text: string}[], w: number, h: number, density: number, busy?: boolean }} */
   let { lines = [], settings, latest, w, h, density, busy = $bindable(false) } = $props();
 
   const SIZE = $derived(settings.size || 110);
   const lineMs = () => (settings.seconds || 8) * 1000;
-  // a report: letters of REPORT px typed in at TYPE per second, cut at a word if too long,
-  // with "…" when the sentence goes on
   const REPORT = 70;
   const TYPE = 28;
   const fits = (s) => Math.floor((w * 0.9) / (s * 0.615)) * (Math.floor((h * 0.9) / (s * 0.8)) - 1) * 0.88;
@@ -21,16 +16,12 @@
     return t.slice(0, end).replace(/[,;:]+$/, "") + "…";
   };
 
-  /** @type {any} */
   let shown = $state.raw(null);
-  /** @type {{date: string, place: string, text: string}[]} */
   let queue = [];
   let at = 0;
   let hold = 20000;
   let typed = $state(0);
-  /** @type {ReturnType<typeof setInterval> | undefined} */
   let typing;
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
 
   function show(next, ms) {
@@ -120,7 +111,7 @@
   .saver {
     position: absolute;
     inset: 0;
-    background: #000;
+    background: var(--black);
     overflow: hidden;
   }
   .drawing {
@@ -144,7 +135,7 @@
     justify-content: center;
     padding: 0 7%;
     text-align: center;
-    color: #fff;
+    color: var(--white);
     font-family: "Pitch Sans", Courier, monospace;
     pointer-events: none;
   }

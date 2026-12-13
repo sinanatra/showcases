@@ -1,3 +1,5 @@
+import * as d3 from "d3";
+
 export const W = 500;
 export const H = W * Math.SQRT2;
 export const GAP = 8;
@@ -41,7 +43,10 @@ export const dropOf = (scale) => GAP * Math.sin(tiltX) * scale;
 export const outline = (scale) =>
   flat.map(([x, y]) => `${x * scale},${y * scale}`).join(" ");
 
-const random = (n) => Math.abs((Math.sin(n * 12.9898) * 43758.5453) % 1);
+const randomAngle = d3.randomUniform(-85, 85);
+const randomSpin = d3.randomUniform(-120, 120);
+const flights = [];
+const flight = (i) => (flights[i] ??= { angle: randomAngle(), spin: randomSpin() });
 
 function clearDistance(corners, direction, width, height) {
   const edges = corners.map(([x, y], i) => {
@@ -67,8 +72,8 @@ function clearDistance(corners, direction, width, height) {
 }
 
 export function flightOf(i, scale, width, height) {
-  const angle = radians(random(i + 1) * 170 - 85);
-  const spin = random(i + 1.5) * 240 - 120;
+  const { angle: degrees, spin } = flight(i);
+  const angle = radians(degrees);
   const hinge = turn([0, -H / 2], tiltZ);
   const corners = [
     [-W / 2, 0],

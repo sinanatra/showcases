@@ -98,11 +98,11 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    background: #fff;
-    border: 1px solid #ccc;
+    background: var(--white);
+    border: 1px solid var(--grey-light);
     box-sizing: border-box;
-    color: #000;
-    font-family: Arial, Helvetica, sans-serif;
+    color: var(--black);
+    font-family: var(--font-sans);
     font-size: calc(2.3cqw * var(--fit, 1));
     line-height: 1.45;
     display: flex;
@@ -149,14 +149,14 @@
     padding-left: 1.1em;
   }
   address li::marker {
-    color: #e40523;
+    color: var(--red);
   }
   article :global(*) {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
   }
   article :global(mark) {
     background: var(--mark);
-    color: #000;
+    color: var(--black);
   }
   article :global(mark.search) {
     background: var(--mark-2);

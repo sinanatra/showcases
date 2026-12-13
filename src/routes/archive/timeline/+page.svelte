@@ -3,7 +3,7 @@
   import { filtered, parseDateLoose } from "$lib/stores";
   import { loadArticles } from "$lib/utils/loadArticles";
   import Query from "$lib/components/Query.svelte";
-  import Timeline from "$lib/components/Timeline.svelte";
+  import Timeline from "./Timeline.svelte";
 
   let timelineDataLoaded = $state(false);
 
@@ -77,7 +77,7 @@
       {#each availableLangs as l}
         <button
           class:active={$lang === l}
-          on:click={() => setLang(l)}
+          onclick={() => setLang(l)}
           aria-pressed={$lang === l}
           type="button"
         >
@@ -109,7 +109,7 @@
   }
 
   article {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     background-color: black;
     color: white;
     display: flex;
@@ -141,16 +141,16 @@
   }
 
   .lang-switch button {
-    background: #111;
-    color: #eee;
+    background: var(--grey-dark);
+    color: var(--grey-light);
     border: none;
     cursor: pointer;
     padding: 0.35rem 0.6rem;
   }
 
   .lang-switch button.active {
-    background: #fff;
-    color: #000;
+    background: var(--white);
+    color: var(--black);
   }
 
   @media (max-width: 600px) {

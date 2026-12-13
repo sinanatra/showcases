@@ -25,7 +25,7 @@
 
   let fmtDate = $derived.by(() => {
     const locale = $lang === "de" ? "de-DE" : "en-GB";
-    return (/** @type {Date} */ d) =>
+    return (d) =>
       d.toLocaleDateString(locale, {
         day: "numeric",
         month: "long",
@@ -119,7 +119,7 @@
         Math.max(viewport, Math.min(weeks * 8, rows.length * 40)),
       ),
     );
-    const x = (/** @type {Date} */ d) =>
+    const x = (d) =>
       end === start ? 0 : ((end - +d) / (end - start)) * width;
     const ticks = [];
     for (let px = 0; px <= width; px += TICK_PX) {
@@ -206,13 +206,13 @@
     contain-intrinsic-size: auto 600px auto 22px;
   }
   .row:hover {
-    color: var(--color-1);
+    color: var(--accent);
     text-decoration: underline;
   }
   .highlight,
   .date {
     font-style: normal;
-    color: var(--color-1);
+    color: var(--accent);
     padding-left: .5rem;
   }
 </style>

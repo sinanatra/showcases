@@ -193,7 +193,7 @@
       <input
         type="checkbox"
         checked={$filters.showOnlyLatest}
-        on:change={(e) => setShowOnlyLatest(e.target.checked)}
+        onchange={(e) => setShowOnlyLatest(e.target.checked)}
       />
       {$t("controls_onlyLatest")}
     </label>
@@ -206,7 +206,7 @@
     --query-bg: black;
     --query-fg: white;
     --query-direction: column;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     text-align: left;
     color: white;
     padding: 5px 10px;
@@ -258,15 +258,10 @@
     line-height: 1.2em;
   }
 
-  a {
-    color: var(--color-2);
-  }
-
   label {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
   }
 
-  select,
   input {
     background-color: black;
     color: white;
@@ -290,7 +285,7 @@
   }
 
   .inline-checkbox input[type="checkbox"] {
-    accent-color: var(--color-1);
+    accent-color: var(--accent);
 
     vertical-align: middle;
   }

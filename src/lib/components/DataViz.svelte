@@ -364,7 +364,7 @@
 </div>
 
 {#if isPinned && interactive}
-  <div class="outside-overlay" on:click={unpinTooltip} aria-hidden="true" />
+  <div class="outside-overlay" onclick={unpinTooltip} aria-hidden="true"></div>
 {/if}
 
 {#if interactive}
@@ -384,13 +384,13 @@
 
 <style>
   .viz-container {
-    background: #000;
+    background: var(--black);
     cursor: cell;
     position: relative;
     overflow: hidden;
   }
   .empty-state {
-    color: #888;
+    color: var(--grey);
     position: absolute;
     top: 50%;
     left: 50%;

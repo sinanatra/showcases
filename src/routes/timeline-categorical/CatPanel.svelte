@@ -153,8 +153,8 @@
     flex-shrink: 0;
     width: 220px;
     height: 100vh;
-    background: #f4f3ef;
-    border-left: 1px solid #ddd;
+    background: var(--paper);
+    border-left: 1px solid var(--grey-light);
     overflow: hidden;
   }
 
@@ -165,14 +165,14 @@
     overflow-y: auto;
     font-family: var(--font-mono);
     font-size: 11px;
-    color: #555;
+    color: var(--grey-dark);
   }
 
   .section-title {
     font-size: 9px;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    color: #aaa;
+    color: var(--grey);
     margin: 6px 0 4px;
   }
 
@@ -180,18 +180,18 @@
     display: block;
     width: 100%;
     box-sizing: border-box;
-    border: 1px solid #bbb;
-    background: #fff;
-    color: #333;
+    border: 1px solid var(--grey-light);
+    background: var(--white);
+    color: var(--grey-dark);
     cursor: pointer;
     font: inherit;
     padding: 5px;
     text-align: left;
   }
   .plain-btn:hover {
-    background: #111;
-    color: #fff;
-    border-color: #111;
+    background: var(--grey-dark);
+    color: var(--white);
+    border-color: var(--grey-dark);
   }
 
   .btn-row {
@@ -213,20 +213,20 @@
     gap: 6px;
     padding: 1px 0;
     font-size: 10px;
-    color: #555;
+    color: var(--grey-dark);
   }
   .param-row .changed {
-    color: #000;
+    color: var(--black);
     font-weight: 700;
   }
   .param-row input:disabled {
-    background: #eee;
-    color: #999;
+    background: var(--grey-light);
+    color: var(--grey);
   }
   .param-row input {
     width: 3.6rem;
-    border: 1px solid #d4d4d4;
-    background: #fff;
+    border: 1px solid var(--grey-light);
+    background: var(--white);
     font: inherit;
     padding: 2px 4px;
   }
@@ -241,26 +241,26 @@
     cursor: pointer;
     font-family: var(--font-mono);
     font-size: 11px;
-    color: #000;
+    color: var(--black);
     padding: 2px 0;
     text-align: left;
     width: 100%;
   }
   .leg-count {
     font-size: 10px;
-    color: #aaa;
+    color: var(--grey);
     flex-shrink: 0;
   }
   .leg-chip {
     display: inline-block;
     padding: 1px 4px;
     font-size: 11px;
-    color: #000;
-    background: #e0e0e0;
+    color: var(--black);
+    background: var(--grey-light);
   }
   .leg-row.off .leg-chip {
     background: none !important;
-    color: #bbb;
+    color: var(--grey-light);
     text-decoration: line-through;
   }
 
@@ -269,12 +269,12 @@
     align-items: center;
     gap: 6px;
     font-size: 11px;
-    color: #555;
+    color: var(--grey-dark);
     padding: 3px 0;
     cursor: pointer;
   }
   .check-row input {
-    accent-color: #555;
+    accent-color: var(--grey-dark);
     cursor: pointer;
   }
 
@@ -285,18 +285,18 @@
   .lang-btn {
     flex: 1;
     background: none;
-    border: 1px solid #ddd;
+    border: 1px solid var(--grey-light);
     font-family: var(--font-mono);
     font-size: 10px;
-    color: #999;
+    color: var(--grey);
     cursor: pointer;
     padding: 4px 2px;
     text-align: center;
   }
   .lang-btn:hover,
   .lang-btn.active {
-    background: #000;
-    color: #fff;
-    border-color: #000;
+    background: var(--black);
+    color: var(--white);
+    border-color: var(--black);
   }
 </style>

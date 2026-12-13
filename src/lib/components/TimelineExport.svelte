@@ -16,15 +16,14 @@
     exportDivisor = $bindable(1),
 
     textPt = 25,
-    /** @type {number[]|null} */
     printSizeCm = null,
     fitNote = "",
     tooTall = false,
   } = $props();
 
-  const parsePt = (/** @type {string} */ v) => (v === "" || !(Number(v) > 0) ? null : Number(v));
+  const parsePt = (v) => (v === "" || !(Number(v) > 0) ? null : Number(v));
 
-  const parseCm = (/** @type {string} */ v) => (v === "" ? null : Math.max(1, Number(v)));
+  const parseCm = (v) => (v === "" ? null : Math.max(1, Number(v)));
 </script>
 
 {#if hasRows}
@@ -107,13 +106,13 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    color: #999;
+    color: var(--grey);
   }
 
   .pdf-size input {
     width: 3.2rem;
-    border: 1px solid #d4d4d4;
-    background: #fff;
+    border: 1px solid var(--grey-light);
+    background: var(--white);
     font: inherit;
     padding: 3px 5px;
   }
@@ -129,18 +128,18 @@
 
   .export-buttons button {
     flex: 1;
-    border: 1px solid #bbb;
-    background: #fff;
-    color: #333;
+    border: 1px solid var(--grey-light);
+    background: var(--white);
+    color: var(--grey-dark);
     cursor: pointer;
     font: inherit;
     padding: 5px;
   }
 
   .export-buttons button:hover:not(:disabled) {
-    background: #111;
-    color: #fff;
-    border-color: #111;
+    background: var(--grey-dark);
+    color: var(--white);
+    border-color: var(--grey-dark);
   }
 
   .export-buttons button:disabled {
@@ -150,12 +149,12 @@
 
   .status {
     font-size: 10px;
-    color: #6b8e23;
+    color: var(--green);
   }
   .size {
-    color: #333;
+    color: var(--grey-dark);
   }
   .size.warn {
-    color: #c0392b;
+    color: var(--red);
   }
 </style>

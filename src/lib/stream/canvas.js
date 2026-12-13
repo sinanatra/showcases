@@ -1,3 +1,4 @@
+import * as d3 from "d3";
 import { pointAt } from "./layout.js";
 
 const FONT = '"Pitch Sans", Courier, monospace';
@@ -13,10 +14,9 @@ const NEAR_TILES = 160;
 const NEAR_BUDGET_MS = 6;
 
 const LETTER_KEYS = ["chars", "xs", "ys", "angles", "along", "sizes"];
-// paper scraps: how much they turn and shift; letters per second when growing
 const TILT = 0.08;
 const SHIFT = 0.06;
-const RATE = 70;
+const RATE = 70; // letters per second
 const pace = () => RATE * (0.7 + Math.random() * 0.6);
 
 function rnd(x, y, n) {
@@ -25,9 +25,11 @@ function rnd(x, y, n) {
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
-const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const rgb = (color) => {
+  const { r, g, b } = d3.rgb(color);
+  return [r, g, b];
+};
 
-// the category's grey; a searched word's context (aside) lighter, or darker on light paper
 const tileColors = (t) => {
   const c = rgb(t.bands[0]?.color ?? "#dcdcdc");
   const other = c.map((v) => (c[0] > 200 ? v * 0.72 : v + (255 - v) * 0.6));
@@ -56,7 +58,6 @@ function place(chart, style) {
       runStart = at;
       if (run.under) n++;
       for (const ch of run.text) {
-        // on the curve at the letter's middle, turned as the curve goes across its width
         const s = t.offset + at + w / 2;
         const p = pointAt(line, s);
         const l = pointAt(line, s - w / 2),
@@ -208,10 +209,8 @@ function drawLetters(ctx, t, theme, k, x0, y0) {
   ctx.setTransform(saved);
 }
 
-// when letter i of t shows (ms); t.grow: when its first letter does
 const appear = (t, i) => (t.grow == null ? -Infinity : t.grow + (i / t.rate) * 1000);
 
-// as in the p5 sketch: each letter on a paper square, turned with the line and a slow wobble
 function tileOf(t, i, x, y, sz) {
   const ph = rnd(t.xs[0], t.ys[0], 3) * 6.28;
   const n = t.along[i] ?? 0;
@@ -221,7 +220,7 @@ function tileOf(t, i, x, y, sz) {
   return { a, x: x - Math.sin(a) * off, y: y + Math.cos(a) * off };
 }
 
-// the letters that show between `from` and `upto`; parts: 1 shadow, 2 paper, 4 letters
+// parts are bit flags: 1 shadow, 2 paper, 4 letters
 function drawTiles(ctx, t, theme, k, x0, y0, from = null, upto = Infinity, parts = 7) {
   const colors = (t.tc ??= tileColors(t));
   const lit = t.bands[0]?.lit;
@@ -246,8 +245,7 @@ function drawTiles(ctx, t, theme, k, x0, y0, from = null, upto = Infinity, parts
       s = Math.sin(tl.a) * k;
     ctx.setTransform(c, s, -s, c, (tl.x - x0) * k, (tl.y - y0) * k);
   };
-  // soft shadow: the strip's path stroked faint three times, wider each time; whole and only
-  // with the tile, as faint layers drawn bit by bit would add up
+  // the shadow is drawn whole with the tile: faint layers drawn bit by bit would add up
   if (parts & 1 && from == null) {
     ctx.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
     ctx.beginPath();
@@ -274,7 +272,6 @@ function drawTiles(ctx, t, theme, k, x0, y0, from = null, upto = Infinity, parts
     if (!shown(i)) continue;
     const sz = t.sizes[i],
       w = sz * ratio * 1.1;
-    // the space before this letter gets its square too
     if (i && t.along[i] - t.along[i - 1] === 2 && t.sizes[i - 1] === sz) {
       onto(tileOf(t, i, (t.xs[i] + t.xs[i - 1]) / 2, (t.ys[i] + t.ys[i - 1]) / 2, sz));
       square(colors[i], sz, w);
@@ -323,21 +320,18 @@ function paint(ctx, data, theme, chart, k, x0, y0, w, h, upto = Infinity) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
-/** @param {any} canvas @param {{ overviewPx?: number }} [o] */
 export function createRenderer(canvas, o = {}) {
   const overviewPx = o.overviewPx ?? OVERVIEW_PX;
   let chart = null,
     theme = null,
     data = null,
-    /** @type {any} */
     overview = null;
   let tiles = new Map(),
     base = 1,
     view = null,
     frame = 0;
 
-  // close-ups at one fixed scale: tiles kept and slid under the view, redrawn when stale;
-  // one pixel larger on each side, so no seams show between them
+  // tiles are one pixel larger on each side, so no seams show
   let near = { k: 0, tiles: new Map() };
   function nearTile(tx, ty) {
     const k = near.k;
@@ -352,7 +346,6 @@ export function createRenderer(canvas, o = {}) {
     return c;
   }
   const hits = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
-  // growing texts: each frame, the letters that came since a tile was drawn go onto it
   const growing = new Set();
   let nextLive = 0;
   function grow(t, start, rate) {
@@ -468,18 +461,12 @@ export function createRenderer(canvas, o = {}) {
       chart = newChart;
       theme = newTheme;
       data = place(chart, style);
-      // all held back at first: what is on screen grows in, the rest as it comes
       growing.clear();
       for (const t of data.texts) if (t.report) grow(t, Infinity, pace());
       repaint();
     },
     picture: () => overview,
     draw,
-    /**
-     * Fades what `test` says no to (to `fade`); `color` fills the bands of the rest.
-     * names: the stream names fade too (a number: to that). whole: false skips
-     * repainting the overview.
-     */
     light(test, color, fade = 0.25, { whole = true, names = false } = {}) {
       if (!data) return;
       const changed = [];
@@ -502,10 +489,6 @@ export function createRenderer(canvas, o = {}) {
         staleNear(changed);
       }
     },
-    /**
-     * Writes `fn(t).text` in place of each snippet (same length, nothing moves),
-     * bold where `fn(t).marks` says; null keeps the snippet.
-     */
     rewrite(fn) {
       if (!data) return;
       staleNear(null);
@@ -548,11 +531,7 @@ export function createRenderer(canvas, o = {}) {
       }
     },
     textsOf: (test) => (data?.texts ?? []).filter((t) => t.report && test(t.report)),
-    /**
-     * Reports grow in as they come into `view` ([x0, y0, x1, y1]): near it they are
-     * held back, once in it they grow letter by letter. Meanwhile up to `live` of
-     * those fully on screen grow again, one every `every` s, none twice within `rest` s.
-     */
+    // every, rest: seconds
     reveal(view, { rest = 30, live = 10, every = 0.25 } = {}) {
       if (!data || !near.k) return;
       const now = performance.now();
@@ -578,7 +557,6 @@ export function createRenderer(canvas, o = {}) {
           t.waiting = false;
           growing.delete(t);
         }
-      // one on screen grows again: hidden, then grown once its tiles are drawn anew in spare time
       let busy = 0;
       for (const t of growing) {
         if (t.waiting && ![...near.tiles.values()].some((c) => c.stale && hits(t.box, c.box))) {
@@ -598,7 +576,6 @@ export function createRenderer(canvas, o = {}) {
       if (held.length) staleNear(held);
     },
     growing: () => growing.size > 0,
-    // tiles on or around the screen still to be drawn anew
     pending: () => near.pending,
     paintInto(other, v) {
       if (!data || !theme) return;
@@ -632,7 +609,6 @@ export function createRenderer(canvas, o = {}) {
           ctx.drawImage(tile, 0, 0);
         }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      // the ring around, ahead of the view
       near.pending = false;
       for (let tx = tx0 - 1; tx <= tx1 + 1; tx++)
         for (let ty = ty0 - 1; ty <= ty1 + 1; ty++) {

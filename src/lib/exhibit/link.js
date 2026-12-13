@@ -1,15 +1,10 @@
-// Messages between the exhibition pages, both over a BroadcastChannel (same
-// browser) and a WebSocket to exhibit/relay.js (other devices); duplicates dropped.
+// BroadcastChannel reaches pages in this browser, the WebSocket relay pages on other devices
 
 const CHANNEL = "showcases-exhibit";
 const WS_PATH = "/exhibit-ws";
 
 const randomId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
-/**
- * @param {"control"|"display"} role
- * @param {(msg: any) => void} onMessage
- */
 export function createLink(role, onMessage) {
   const sid = randomId();
   let n = 0;
@@ -91,7 +86,6 @@ export function createLink(role, onMessage) {
 
   return {
     sid,
-    /** @param {string} type @param {object} [data] */
     send(type, data = {}) {
       if (closed) return;
       const msg = { ...data, type, role, sid, n: ++n };

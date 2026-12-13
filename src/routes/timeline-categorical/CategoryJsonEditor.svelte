@@ -56,16 +56,16 @@
     font-size: 9px;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    color: #aaa;
+    color: var(--grey);
     margin: 6px 0 4px;
   }
   .json-editor {
     box-sizing: border-box;
     width: 100%;
     min-height: 240px;
-    border: 1px solid #d4d4d4;
-    background: #fff;
-    color: #222;
+    border: 1px solid var(--grey-light);
+    background: var(--white);
+    color: var(--grey-dark);
     font: inherit;
     font-size: 10px;
     line-height: 1.35;
@@ -79,14 +79,14 @@
   }
   .json-actions button {
     flex: 1;
-    border: 1px solid #bbb;
-    background: #fff;
-    color: #333;
+    border: 1px solid var(--grey-light);
+    background: var(--white);
+    color: var(--grey-dark);
     cursor: pointer;
     font: inherit;
     padding: 5px;
   }
-  .json-actions button:hover { background: #111; color: #fff; border-color: #111; }
-  .copy-status { color: #6b8e23; font-size: 10px; }
-  .json-error { color: #b42318; font-size: 10px; margin-top: 4px; }
+  .json-actions button:hover { background: var(--grey-dark); color: var(--white); border-color: var(--grey-dark); }
+  .copy-status { color: var(--green); font-size: 10px; }
+  .json-error { color: var(--red); font-size: 10px; margin-top: 4px; }
 </style>

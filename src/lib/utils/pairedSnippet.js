@@ -19,7 +19,6 @@ function around(text, c, n, starts, snap = true) {
   return body ? (before ? "…" : "") + body + (after ? "…" : "") : "";
 }
 
-/** @param {string} text  the whole report, German @param {{ full?: string, text?: string, at?: number, word?: string }} seg @param {Record<string, string>} translatedMap  German sentence (or word) → English @returns {{ max: number, de: (n: number) => string, en: (n: number) => string } | null} */
 export function pairedSnippet(text, seg, translatedMap) {
   const raw = splitSentences(text || "");
   if (!raw.length) return null;

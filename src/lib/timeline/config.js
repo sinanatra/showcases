@@ -25,7 +25,7 @@ export const MARKER_LABEL_REPEATS = 6;
 
 export const TICK_EVERY_MONTHS = 1;
 export const TICK_MID_LINES = true;
-export const TICK_LABEL_FORMAT = "DD-MM-YY";
+export const TICK_LABEL_FORMAT = "%d-%m-%y";
 export const TICK_STROKE = 0.5;
 export const TICK_COLOR_YEAR = "#888";
 export const TICK_COLOR = "#e0e0e0";

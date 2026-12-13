@@ -55,8 +55,8 @@
     z-index: 2;
     height: 30px;
     box-sizing: border-box;
-    background: #fff;
-    border-bottom: 1px solid #000;
+    background: var(--white);
+    border-bottom: 1px solid var(--black);
   }
   svg {
     position: absolute;
@@ -66,22 +66,22 @@
   }
   path {
     fill: none;
-    stroke: #000;
+    stroke: var(--black);
     stroke-width: 0.5px;
     vector-effect: non-scaling-stroke;
   }
   .others {
-    stroke: #dcdcdc;
+    stroke: var(--grey-light);
   }
   span {
     position: absolute;
     top: 3px;
     padding: 0 3px;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     font-size: 11px;
     line-height: 13px;
-    color: #000;
-    background: #fff;
+    color: var(--black);
+    background: var(--white);
     pointer-events: none;
   }
   input {
@@ -106,7 +106,7 @@
     appearance: none;
     width: 4px;
     height: 29px;
-    background: #f00;
+    background: var(--red);
     border: 0;
     border-radius: 0;
     cursor: ew-resize;
@@ -114,7 +114,7 @@
   input::-moz-range-thumb {
     width: 4px;
     height: 19px;
-    background: #f00;
+    background: var(--red);
     border: 0;
     border-radius: 0;
     cursor: ew-resize;

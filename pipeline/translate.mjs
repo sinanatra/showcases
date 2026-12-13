@@ -1,33 +1,8 @@
-// Step 3 of the pipeline. Precomputes English for the dataset (static/all_merged.csv): every
-// report's title and every sentence of its text, saved to
-// static/translations/<year>.json as { "German": "English" }.
-//
-// Sentences are cut exactly the way timeline snippets are (splitSentences), so
-// whatever sentence a category picks — including categories added later — is
-// already translated. Nothing is translated at runtime.
-//
-// Incremental: only strings not yet in static/translations/ are sent, newest
-// reports first, and progress is saved as it goes — safe to interrupt and re-run.
-//
-// Two providers:
-//   deepl   DeepL API (free tier: 500k chars/month). Needs DEEPL_API_KEY.
-//           Plenty for the daily trickle of new reports; stops cleanly when the
-//           quota is used up and carries on next run.
-//             npm run translate
-//   ollama  A local model through Ollama — free and unlimited, used for the
-//           one-off backfill of the whole dataset (takes a few hours).
-//             npm run translate:local
-//           Model: OLLAMA_MODEL (default gemma4:e4b).
-//
-// Default provider: deepl when DEEPL_API_KEY is set, otherwise ollama.
-//
-// --days=N  only translate reports dated within the last N days. The GitHub
-//           Action uses this so DeepL's quota goes to new entries, not the backlog.
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import Papa from "papaparse";
+import { csvParse } from "d3";
 
 import { splitSentences } from "../src/lib/utils/sentences.js";
 import { parseList } from "../src/lib/utils/parseList.js";
@@ -48,7 +23,6 @@ const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "gemma4:e4b";
 
 class QuotaExceeded extends Error {}
 
-// ── DeepL ─────────────────────────────────────────────────────
 const DEEPL_BATCH = 50; // DeepL's per-request text limit
 // Free-tier keys end in ":fx" and must hit the api-free host, not api.deepl.com.
 let API_HOST = API_KEY?.endsWith(":fx") ? "api-free.deepl.com" : "api.deepl.com";
@@ -84,7 +58,6 @@ async function translateDeepl(texts) {
   return out;
 }
 
-// ── Ollama ────────────────────────────────────────────────────
 const OLLAMA_BATCH = 12; // sentences of one report sent together, so the model has context
 const OLLAMA_SYSTEM =
   "You translate German police press reports into English. You receive a JSON array of German sentences from one report. " +
@@ -130,13 +103,11 @@ async function translateOllama(texts) {
 
 const translate = PROVIDER === "deepl" ? translateDeepl : translateOllama;
 
-// ── dataset ───────────────────────────────────────────────────
 const hasWords = (s) => /\p{L}{2}/u.test(s);
 
-/** One entry per report, newest first: the strings the site can show for it. */
 function loadReports() {
   const csvText = fs.readFileSync(CSV_PATH, "utf-8");
-  const { data } = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+  const data = csvParse(csvText);
   return data
     .map((d) => {
       const date = parseDateLoose(d.ExtractedDate || d.Date);

@@ -35,21 +35,21 @@
   }
   button {
     padding: 5px 10px;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     font-size: 16px;
-    background: #fff;
-    color: #000;
-    border: 1px solid #000;
+    background: var(--white);
+    color: var(--black);
+    border: 1px solid var(--black);
     border-radius: 0;
     cursor: pointer;
   }
   .active {
-    background: #000;
-    color: #fff;
+    background: var(--black);
+    color: var(--white);
   }
   p {
     max-width: 680px;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.4;
   }

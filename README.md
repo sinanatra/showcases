@@ -27,11 +27,9 @@ The GitHub Action `rss.yml` runs steps 1–3 every day and commits the result; `
 
 ### Categories
 
-Everything is defined in [`categories.json`](categories.json):
+Everything is defined in [`categories.json`](categories.json), read by `pipeline/filter.py` and by the site (`src/lib/constants/categories.js`).
 
-- `categories`: each has an id (e.g. `kennzeichen`) and `terms` (`hakenkreuz`, `hitlergruß`, …). Terms are word stems searched in **all** scraped reports; a match puts the report in the dataset.
-- `commentary`: same shape, but terms are searched only **within** the dataset (highlights on the categorical timeline). They never pull a report in.
-
+- `categories` decide what goes into the dataset. Each term is a word stem searched in **all** scraped reports.
 After editing it, run `npm run filter`. The filter re-scores every scraped report each time (about 10 seconds), so reports that did not match before are picked up.
 
 ### Commands

@@ -1,14 +1,9 @@
 <script>
+  import * as d3 from "d3";
   import P5 from "p5-svelte";
-  import Record from "$lib/components/Record.svelte";
 
-  import { record } from "$lib/stores.js";
 
   let isRecording = $state(false);
-  $effect(() => {
-    const unsub = record.subscribe((v) => (isRecording = v));
-    return unsub;
-  });
 
   let playing = $state(false);
   let pendingRestart = false;
@@ -180,9 +175,7 @@
         const yearRows = rows.filter(
           (r) => new Date(r.date).getFullYear() === year
         );
-        const avgT =
-          yearRows.reduce((sum, r) => sum + (r.date - minDate) / span, 0) /
-          yearRows.length;
+        const avgT = d3.mean(yearRows, (r) => (r.date - minDate) / span);
         return { year, avgT };
       });
 
@@ -505,7 +498,9 @@
   };
 </script>
 
-<Record />
+<button onclick={() => (isRecording = !isRecording)}>
+  {isRecording ? "Stop Recording" : "Start Recording"}
+</button>
 <div class="viz-container">
   <P5 {sketch} style="position:absolute; top:0; left:0;" />
 </div>
@@ -520,7 +515,7 @@
     width: 100vw;
     height: 100vh;
     overflow: hidden;
-    background: #000;
+    background: var(--black);
     padding: 10px;
   }
 
@@ -536,8 +531,8 @@
 
   .controls button {
     background: rgba(0, 0, 0, 0.7);
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: var(--white);
+    border: 1px solid var(--white-dim);
     padding: 0.35rem 1rem;
     font-size: 12px;
     cursor: pointer;
@@ -545,6 +540,6 @@
   }
 
   .controls button:hover {
-    background: rgba(255, 255, 255, 0.15);
+    background: var(--white-faint);
   }
 </style>
