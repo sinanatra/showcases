@@ -32,6 +32,44 @@ Everything is defined in [`categories.json`](categories.json), read by `pipeline
 - `categories` decide what goes into the dataset. Each term is a word stem searched in **all** scraped reports.
 After editing it, run `npm run filter`. The filter re-scores every scraped report each time (about 10 seconds), so reports that did not match before are picked up.
 
+### Where to edit
+
+| What | Where |
+|---|---|
+| Colours, fonts | `src/app.css` |
+| Categories | `categories.json` |
+| Home page texts and videos | `static/scenes.json` |
+| Stories | `src/routes/texts/*.md` |
+| Interface words (EN/DE) | `src/lib/i18n.js` |
+| Reports page notes | `src/routes/reports/curated.json` |
+| Menu | `src/routes/menu/+page.svelte` |
+| Categorical timeline | side panel on the page; defaults in `src/lib/timeline/config.js` |
+| Exhibition stream look | `src/lib/stream/config.js` |
+| Exhibition screensaver | `static/exhibit/screensaver.md` |
+| Exhibition projection | page address, e.g. `/exhibit/timeline/?speed=7&textPx=12` |
+
+Projection (`/exhibit/timeline/`):
+
+| Setting | Default | |
+|---|---|---|
+| `w`, `h` | 1920, 768 | beamer pixels |
+| `textPx` | 12 | text size, px |
+| `speed` | 7 | reading speed |
+| `glide` | 300 | speed between reports |
+| `read` | 90 | seconds on one report |
+| `pick` | 10 | reports per tour |
+| `ahead` | 12 | next report picked among this many ahead |
+| `explore` | 25 | seconds after the controller's last move before the tour resumes |
+| `cycle` | 1 | 1: tour category by category, 0: all at once |
+| `reloadAt` | 4 | hour of the nightly reload, -1: never |
+| `length`, `ratio` | 1050, 3.5 | timeline width (cm) and width : height |
+| `minSnip`, `maxSnip` | 160, 170 | snippet length, characters |
+| `labelGap`, `streamGap` | 4, 2 | space around names, between streams |
+| `wave`, `waveLength` | 5, 80 | stream wave height and length, cm |
+| `slope` | 0.25 | steepest stream slope |
+
+Controller (`/exhibit/control/`): `idle` n seconds without a touch before it resets.
+
 ### Commands
 
 ```bash
