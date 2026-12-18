@@ -1,0 +1,1 @@
+import{x as c,y as o,z as i,A as d,B as T,D as m}from"./C5HOSOPC.js";function x(e,n,s){c(()=>{var r=o(()=>n(e,s==null?void 0:s())||{});if(s&&(r!=null&&r.update)){var a=!1,t={};i(()=>{var f=s();T(f),a&&m(t,f)&&(t=f,r.update(f))},d),a=!0}if(r!=null&&r.destroy)return()=>r.destroy()})}export{x as a};
